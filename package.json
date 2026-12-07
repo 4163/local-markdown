@@ -1,0 +1,25 @@
+{
+  "name": "local-markdown",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Minimal desktop Markdown viewer wrapping md-reader.",
+  "type": "module",
+  "main": "dist/main.js",
+  "scripts": {
+    "setup:reader": "node scripts/build-reader.mjs --install-only",
+    "build:reader": "node scripts/build-reader.mjs",
+    "build:electron": "tsc -p tsconfig.json && tsc -p tsconfig.preload.json && node scripts/finalize-electron.mjs",
+    "build:binary": "build_binary.bat",
+    "build": "npm run build:reader && npm run build:electron",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.preload.json",
+    "start": "electron .",
+    "dev": "npm run build:electron && electron ."
+  },
+  "devDependencies": {
+    "@mermaid-js/layout-elk": "^0.2.3",
+    "@types/node": "^22.13.1",
+    "electron": "45.5.0",
+    "mermaid": "^11.17.2",
+    "typescript": "^5.7.3"
+  }
+}
