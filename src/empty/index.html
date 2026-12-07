@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Local Markdown</title>
+    <link rel="icon" type="image/svg+xml" href="local-md://assets/images/logo-stroke.svg" />
+    <link rel="stylesheet" href="local-md://app/empty.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <section class="drop-card" id="drop-card" aria-label="Open a Markdown file">
+        <img
+          class="mark"
+          src="local-md://assets/images/logo-stroke.svg"
+          width="44"
+          height="44"
+          alt=""
+          draggable="false"
+        />
+        <h1>Local Markdown</h1>
+        <p class="hint">Drop a <code>.md</code> file or folder here, or pick one from disk.</p>
+        <div class="actions">
+          <button type="button" class="open-btn" id="open-btn">Open file</button>
+          <span class="shortcut" aria-label="Shortcut Control plus O"><kbd>Ctrl</kbd>+<kbd>O</kbd></span>
+        </div>
+      </section>
+
+      <section class="recent" id="recent-section" hidden>
+        <h2>Recent</h2>
+        <ul class="recent-list" id="recent-list"></ul>
+      </section>
+
+      <footer class="assoc-bar" id="assoc-bar" hidden>
+        <span class="assoc-status" id="assoc-status"></span>
+        <button type="button" class="assoc-btn" id="assoc-btn"></button>
+      </footer>
+    </main>
+    <script type="module" src="local-md://app/empty.js"></script>
+  </body>
+</html>
