@@ -1,0 +1,21 @@
+# For submodules
+# Excludes non-build files from the md-reader submodule working tree
+# Notes:
+# * keep .git, .gitignore (keeps node_modules/ and extension/ ignored),
+#   package.json, pnpm-lock.yaml, tsconfig.json, build/, src/,
+#   and scripts/{preinstall.mjs,utils.mjs} (needed by pnpm install)
+[md-reader]
+.github/
+.husky/
+.prettierignore
+.prettierrc
+CODE_OF_CONDUCT.md
+LICENSE
+README.md
+README-cn.md
+README-ko.md
+example/
+tests/
+build/webpack.dev.js
+scripts/manifest.mjs
+scripts/zip.mjs
