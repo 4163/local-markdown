@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Find</title>
+    <link rel="stylesheet" href="local-md://app/find.css" />
+  </head>
+  <body>
+    <div class="find-bar" role="search" aria-label="Find in page">
+      <input
+        type="text"
+        id="find-input"
+        class="find-input"
+        placeholder="Find in page"
+        aria-label="Find in page"
+        spellcheck="false"
+      />
+      <span id="find-count" class="find-count"></span>
+      <div class="find-split"></div>
+      <button type="button" id="find-prev" class="find-btn" title="Previous match (Shift+Enter)" aria-label="Previous match" disabled>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+      </button>
+      <button type="button" id="find-next" class="find-btn" title="Next match (Enter)" aria-label="Next match" disabled>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <button type="button" id="find-close" class="find-btn" title="Close (Esc)" aria-label="Close">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <script type="module" src="local-md://app/find.js"></script>
+  </body>
+</html>

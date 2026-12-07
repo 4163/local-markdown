@@ -1,0 +1,125 @@
+:root {
+  color-scheme: light dark;
+  --f-bg: #f8f9fb;
+  --f-border: #d0d7de;
+  --f-text: #1f2b38;
+  --f-muted: #4b5563;
+  --f-hover: rgba(45, 61, 80, 0.08);
+  --f-accent: #607cd2;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --f-bg: #1e2024;
+    --f-border: #3a3e46;
+    --f-text: #e2e4e8;
+    --f-muted: #9da3ae;
+    --f-hover: rgba(255, 255, 255, 0.08);
+    --f-accent: #6785e0;
+  }
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --f-bg: #1e2024;
+  --f-border: #3a3e46;
+  --f-text: #e2e4e8;
+  --f-muted: #9da3ae;
+  --f-hover: rgba(255, 255, 255, 0.08);
+  --f-accent: #6785e0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--f-bg);
+  color: var(--f-text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 13px;
+}
+
+.find-bar {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 7px 0 11px;
+  border: 1px solid var(--f-border);
+  border-radius: 10px;
+  background: var(--f-bg);
+}
+
+.find-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--f-text);
+  font: inherit;
+  padding: 4px 0;
+}
+
+.find-input::placeholder {
+  color: var(--f-muted);
+}
+
+.find-count {
+  min-width: 44px;
+  text-align: right;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--f-muted);
+  user-select: none;
+}
+
+.find-split {
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--f-border);
+}
+
+.find-btn {
+  appearance: none;
+  border: none;
+  border-radius: 6px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--f-muted);
+  cursor: pointer;
+}
+
+.find-btn:hover:not(:disabled) {
+  background: var(--f-hover);
+  color: var(--f-text);
+}
+
+.find-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.find-btn:focus-visible {
+  outline: 2px solid var(--f-accent);
+  outline-offset: 1px;
+}
