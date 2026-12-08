@@ -62,9 +62,9 @@ local-markdown/
 | `Alt+Shift+T` | Toggle light and dark theme |
 | `Alt+Shift+C` | Toggle centered layout |
 
-## Upstream parity and building
+## Building
 
-Requires [Node.js](https://nodejs.org/) with `npm` on Windows (`scripts/build-reader.mjs` uses `pnpm` if installed and falls back to `npx --yes pnpm@9` otherwise).
+Requires [Node.js](https://nodejs.org/) with `npm` on Windows. `scripts/build-reader.mjs` uses `pnpm` when installed and falls back to `npx --yes pnpm@9` otherwise.
 
 ```bash
 git clone --recursive <repo-url>
@@ -74,14 +74,6 @@ npm start            # Launch Electron against compiled dist/
 npm run dev          # Rebuild Electron TypeScript and launch
 npm run typecheck    # Typecheck main and preload without emitting files
 ```
-
-### Pulling upstream md-reader updates
-
-Update the pinned submodule with `git submodule update --remote md-reader` (or checkout a specific tag inside `md-reader/`). If upstream changed dependencies in `md-reader/package.json`, run `node scripts/build-reader.mjs --install` so `md-reader/node_modules/` refreshes, then run `npm run build` and verify these integration hooks stay intact:
-
-- `scripts/webpack.reader.cjs`: Module aliases swapping in desktop shims and lazy diagram loaders.
-- `scripts/build-reader.mjs`: Post-build CSS and font path rewrites for `local-md://`.
-- `.exclusion-config`: Sparse-checkout exclusion list keeping non-build files out of `md-reader/`.
 
 ### Native launcher and file associations
 
@@ -93,12 +85,34 @@ npm run build:binary
 
 Or run `build_binary.bat` directly.
 
-Register per-user Windows file associations for `.md`, `.markdown`, `.mkd`, and `.mdx` from the app's landing page or sidebar footer, or via PowerShell:
+Register or remove per-user Windows file associations for `.md`, `.markdown`, `.mkd`, and `.mdx` from the app's landing page or sidebar footer, or via PowerShell:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/register_file_assoc.ps1
 powershell -ExecutionPolicy Bypass -File tools/register_file_assoc.ps1 -Uninstall
 ```
+
+## Pulling upstream md-reader updates
+
+1. **Inspect and update the submodule.** Fetch `md-reader` and review incoming commits before advancing the pinned commit:
+   ```bash
+   git -C md-reader fetch origin
+   git -C md-reader log --oneline HEAD..origin/main
+   git submodule update --remote md-reader
+   ```
+   To target a specific release instead, check out its tag inside `md-reader/`.
+2. **Verify integration hooks.** Confirm these downstream touchpoints still align with upstream:
+   - `scripts/webpack.reader.cjs`: Webpack overrides extending `md-reader/build/webpack.prod.js` with desktop Mermaid and lazy Graphviz aliases.
+   - `scripts/build-reader.mjs`: Bundle staging, `local-md://` font URL rewrites, image `width`/`height` reset stripping, logo copies, and `icon.ico` generation.
+   - `src/reader/` and `src/main.ts`: Desktop UI scripts, CSS overrides, and runtime message/storage shims targeting upstream DOM selectors and actions.
+   - `.exclusion-config`: Sparse-checkout exclusion list for omitting non-build paths from `md-reader/` when sparse checkout is configured manually.
+3. **Rebuild and smoke-test.** Refresh submodule dependencies if `md-reader/package.json` changed, rebuild, and typecheck:
+   ```bash
+   npm run setup:reader   # Only when md-reader/package.json changed
+   npm run build
+   npm run typecheck
+   ```
+   Watch the build output for warnings, then launch `npm start` on a document with Mermaid, Graphviz, and images since `npm run typecheck` only checks main and preload TypeScript.
 
 ## Chrome Web Store parity
 
