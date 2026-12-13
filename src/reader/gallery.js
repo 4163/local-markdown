@@ -135,6 +135,10 @@ function openImageGallery(clickedImg) {
 
   function setScale(next) {
     scale = Math.max(0.25, Math.min(5, +next.toFixed(2)));
+    if (scale <= 1) {
+      tx = 0;
+      ty = 0;
+    }
     applyTransform();
   }
 

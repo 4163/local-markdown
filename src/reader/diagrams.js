@@ -102,6 +102,8 @@ export function enhanceDiagramElement(canvas) {
   let scale = 1;
   let tx = 0;
   let ty = 0;
+  let baseW = 0;
+  let baseH = 0;
   let lastVpW = 0;
   let lastVpH = 0;
   let resizeRaf = 0;
@@ -117,7 +119,12 @@ export function enhanceDiagramElement(canvas) {
     if (animate) {
       animEndTimer = window.setTimeout(() => svg.classList.remove('is-animating'), 220);
     }
-    canvas.classList.toggle('is-pannable', canPan());
+    const pannable = canPan();
+    canvas.classList.toggle('is-pannable', pannable);
+    if (!pannable) {
+      tx = (lastVpW - baseW * scale) / 2;
+      ty = (lastVpH - baseH * scale) / 2;
+    }
     // Snap resting translation to integer pixels and omit identity scale(1) so Chromium
     // paints crisp vector SVGs and ClearType text instead of a resampled GPU bitmap.
     const rx = panning ? tx : Math.round(tx);
@@ -131,6 +138,8 @@ export function enhanceDiagramElement(canvas) {
 
   function fitAndReset(animate = false) {
     const layout = computeDiagramLayout(block, canvas, svg);
+    baseW = layout.width;
+    baseH = layout.height;
     lastVpW = layout.viewportWidth;
     lastVpH = layout.viewportHeight;
     svg.style.width = `${Math.round(layout.width)}px`;
