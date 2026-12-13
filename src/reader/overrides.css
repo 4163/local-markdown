@@ -105,6 +105,27 @@ body.md-reader pre.md-reader__code-block:has(.md-reader__btn--copy:is(:focus-vis
   opacity: 1;
 }
 
+/* Floated images keep 20px horizontal spacing from surrounding text, matching GitHub. */
+body.md-reader .md-reader__body .md-reader__markdown-content img[align='left'] {
+  float: left;
+  margin: 0 20px 12px 0 !important;
+}
+
+body.md-reader .md-reader__body .md-reader__markdown-content img[align='right'] {
+  float: right;
+  margin: 0 0 12px 20px !important;
+}
+
+/* Inline code inside headings scales with the heading and matches heading color. */
+body.md-reader .md-reader__body .md-reader__markdown-content :is(h1, h2, h3, h4, h5, h6) code {
+  font-size: 0.85em;
+  font-weight: inherit;
+  color: inherit;
+  padding: 0.1em 0.3em;
+  border-radius: 0.25em;
+  vertical-align: baseline;
+}
+
 /* Sidebar tab header + file tree panel, synced to dynamic --lm-side-width. */
 body.md-reader .md-reader__body {
   --side-width: var(--lm-side-width, 260px);
@@ -183,6 +204,7 @@ body.md-reader .lm-side-tab[aria-selected='true'] {
 }
 
 body.md-reader .lm-side-tab:focus-visible,
+body.md-reader .lm-side-root:focus-visible,
 body.md-reader .lm-side-action:focus-visible,
 body.md-reader .lm-side-footer__btn:focus-visible,
 body.md-reader .lm-tree-row:focus-visible,
@@ -196,12 +218,30 @@ body.md-reader .lm-diagram-controls .md-reader__btn:focus-visible,
 body.md-reader .lm-side-root {
   flex: 1;
   min-width: 0;
+  appearance: none;
+  border: none;
+  border-radius: 6px;
+  padding: 3px 6px;
+  background: transparent;
+  font: inherit;
   font-size: 12px;
   font-weight: 600;
   color: var(--lm-side-muted);
+  text-align: left;
+  cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+body.md-reader .lm-side-root:hover:not(:disabled) {
+  background: var(--lm-side-hover-bg);
+  color: var(--lm-side-fg);
+}
+
+body.md-reader .lm-side-root:disabled {
+  cursor: default;
 }
 
 body.md-reader .lm-side-action {
