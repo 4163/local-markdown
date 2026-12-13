@@ -125,7 +125,7 @@ export function createSwapController({
         return;
       }
 
-      if (parsed.protocol === 'local-md:' && parsed.host === 'fs' && isViewablePathname(parsed.pathname)) {
+      if (parsed.protocol === 'local-md:' && parsed.host === 'fs') {
         event.preventDefault();
         bridge?.navigateToUrl?.(parsed.href, true);
       }

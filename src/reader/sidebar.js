@@ -69,7 +69,8 @@ export function createSidebar({ bridge, bootData, initialWidth, getSwapToken }) 
     }
 
     rootLabelEl.textContent = treeData.rootName || '';
-    rootLabelEl.title = treeData.rootDir || '';
+    rootLabelEl.title = treeData.rootDir ? `Open ${treeData.rootDir} in Explorer` : '';
+    rootLabelEl.disabled = !treeData.rootDir;
 
     if (treeData.entries.length === 0) {
       const empty = document.createElement('div');
@@ -186,8 +187,13 @@ export function createSidebar({ bridge, bootData, initialWidth, getSwapToken }) 
     outlineTab.setAttribute('aria-label', 'Outline');
     outlineTab.innerHTML = SIDEBAR_ICONS.outline;
 
-    rootLabelEl = document.createElement('span');
+    rootLabelEl = document.createElement('button');
+    rootLabelEl.type = 'button';
     rootLabelEl.className = 'lm-side-root';
+    rootLabelEl.disabled = true;
+    rootLabelEl.addEventListener('click', () => {
+      bridge.openRootFolder?.();
+    });
 
     const openBtn = document.createElement('button');
     openBtn.type = 'button';

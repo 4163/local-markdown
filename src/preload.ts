@@ -206,6 +206,9 @@ contextBridge.exposeInMainWorld('localMarkdown', {
       ipcRenderer.send('app:open-file', filePath);
     }
   },
+  openRootFolder(): void {
+    ipcRenderer.send('app:open-root-folder');
+  },
   navigateToUrl(url: string, pushHistory = true): void {
     if (typeof url === 'string' && url.length > 0) {
       ipcRenderer.send('app:navigate-url', { url, pushHistory: Boolean(pushHistory) });

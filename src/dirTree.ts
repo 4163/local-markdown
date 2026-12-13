@@ -54,6 +54,30 @@ export function isPathInsideDir(filePath: string, dirPath: string): boolean {
   return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
 }
 
+export function findDirectoryReadme(dirPath: string): string | null {
+  let dirents: fs.Dirent[];
+  try {
+    dirents = fs.readdirSync(dirPath, { withFileTypes: true });
+  } catch {
+    return null;
+  }
+
+  const readmes: string[] = [];
+  for (const dirent of dirents) {
+    if (
+      dirent.isFile() &&
+      isMarkdownFile(dirent.name) &&
+      path.parse(dirent.name).name.toLowerCase() === 'readme'
+    ) {
+      readmes.push(dirent.name);
+    }
+  }
+
+  if (readmes.length === 0) return null;
+  readmes.sort((a, b) => collator.compare(a, b));
+  return path.join(path.resolve(dirPath), readmes[0]);
+}
+
 export function findInitialMarkdownFile(rootDir: string): string | null {
   const queue: Array<{ dir: string; depth: number }> = [{ dir: path.resolve(rootDir), depth: 0 }];
 

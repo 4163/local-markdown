@@ -14,6 +14,7 @@ import {
 } from 'electron';
 import {
   buildMarkdownFileTree,
+  findDirectoryReadme,
   findInitialMarkdownFile,
   isPathInsideDir,
   isViewableDocument,
@@ -369,6 +370,20 @@ function handleWatchedFileChange(entry: ReaderWindow, nextContent: string): void
   pushLiveReload(entry, nextContent);
 }
 
+function resolveNavigableTarget(localPath: string): string | null {
+  if (isViewableDocument(localPath)) {
+    return localPath;
+  }
+  try {
+    if (fs.statSync(localPath).isDirectory()) {
+      return findDirectoryReadme(localPath);
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 function loadFileInWindow(
   entry: ReaderWindow,
   filePath: string,
@@ -642,8 +657,9 @@ function createReaderWindow(
     }
     const localPath = localUrlToFilePath(url);
     if (localPath) {
-      if (isViewableDocument(localPath)) {
-        openFileSmart(localPath);
+      const targetFile = resolveNavigableTarget(localPath);
+      if (targetFile) {
+        openFileSmart(targetFile);
       } else {
         void shell.openPath(localPath);
       }
@@ -658,9 +674,21 @@ function createReaderWindow(
       return;
     }
     const localPath = localUrlToFilePath(url);
-    if (localPath && !isViewableDocument(localPath)) {
-      event.preventDefault();
-      void shell.openPath(localPath);
+    if (localPath) {
+      const targetFile = resolveNavigableTarget(localPath);
+      if (!targetFile) {
+        event.preventDefault();
+        void shell.openPath(localPath);
+      } else if (targetFile !== localPath) {
+        event.preventDefault();
+        let hash = '';
+        try {
+          hash = new URL(url).hash;
+        } catch {
+          hash = '';
+        }
+        loadFileInWindow(entry, targetFile, { reRoot: false, pushHistory: true, hash });
+      }
     }
   });
 
@@ -819,20 +847,38 @@ function registerIpcHandlers(): void {
       const entry = windowsByWebContentsId.get(event.sender.id);
       if (!entry) return;
       const localPath = localUrlToFilePath(payload.url);
-      if (!localPath || !isViewableDocument(localPath)) return;
+      if (!localPath) return;
+      const targetFile = resolveNavigableTarget(localPath);
+      if (!targetFile) {
+        void shell.openPath(localPath);
+        return;
+      }
       let hash = '';
       try {
         hash = new URL(payload.url).hash;
       } catch {
         hash = '';
       }
-      loadFileInWindow(entry, localPath, {
+      loadFileInWindow(entry, targetFile, {
         reRoot: false,
         pushHistory: payload.pushHistory !== false,
         hash,
       });
     }
   );
+
+  ipcMain.on('app:open-root-folder', (event: IpcMainEvent) => {
+    const entry = windowsByWebContentsId.get(event.sender.id);
+    const rootDir = entry?.rootDir ?? (entry?.filePath ? path.dirname(entry.filePath) : null);
+    if (!rootDir) return;
+    try {
+      if (fs.statSync(rootDir).isDirectory()) {
+        void shell.openPath(rootDir);
+      }
+    } catch {
+      // Ignore missing directory.
+    }
+  });
 
   ipcMain.on(
     'app:find-in-page',
