@@ -24,6 +24,10 @@ module.exports = {
     alias: {
       ...(prodConfig.resolve?.alias ?? {}),
       '@md-reader/markdown-it-mermaid': path.join(__dirname, 'mermaid-plugin.mjs'),
+      'markdown-it-multimd-table$': path.join(__dirname, 'multimd-table-plugin.mjs'),
+      'markdown-it-multimd-table-real': require.resolve('markdown-it-multimd-table', {
+        paths: [SUBMODULE_DIR, ROOT_DIR],
+      }),
       '@viz-js/viz$': path.resolve(__dirname, 'viz-lazy.mjs'),
       '@viz-js/viz-real': path.resolve(
         path.dirname(require.resolve('@viz-js/viz', { paths: [SUBMODULE_DIR, ROOT_DIR] })),

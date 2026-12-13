@@ -14,7 +14,7 @@ local-markdown/
 │  ├─ *.ts                 # Main process, local-md:// protocol, find bar, shortcuts, preload, state, file watcher, window rim
 │  ├─ empty/               # Empty-window landing page, floating find bar, shared UI helpers
 │  └─ reader/              # Sidebar, diagram pan/zoom, image lightbox, in-place swap, desktop CSS
-├─ scripts/                # Reader webpack config, Mermaid/Graphviz shims, CSS/font build, icon generator, Electron finalizer
+├─ scripts/                # Reader webpack config, Mermaid/Graphviz/table shims, CSS/font build, icon generator, Electron finalizer
 ├─ tools/                  # C# launcher source and Windows file association script
 ├─ md-reader/              # Upstream git submodule (unmodified)
 ├─ dist/                   # Compiled main/preload bundles, reader assets, async chunks
@@ -102,7 +102,7 @@ powershell -ExecutionPolicy Bypass -File tools/register_file_assoc.ps1 -Uninstal
    ```
    To target a specific release instead, check out its tag inside `md-reader/`.
 2. **Verify integration hooks.** Confirm these downstream touchpoints still align with upstream:
-   - `scripts/webpack.reader.cjs`: Webpack overrides extending `md-reader/build/webpack.prod.js` with desktop Mermaid and lazy Graphviz aliases.
+   - `scripts/webpack.reader.cjs`: Webpack overrides extending `md-reader/build/webpack.prod.js` with desktop Mermaid, table/front-matter, and lazy Graphviz aliases.
    - `scripts/build-reader.mjs`: Bundle staging, `local-md://` font URL rewrites, image `width`/`height` reset stripping, logo copies, and `icon.ico` generation.
    - `src/reader/` and `src/main.ts`: Desktop UI scripts, CSS overrides, and runtime message/storage shims targeting upstream DOM selectors and actions.
    - `.exclusion-config`: Sparse-checkout exclusion list for omitting non-build paths from `md-reader/` when sparse checkout is configured manually.
