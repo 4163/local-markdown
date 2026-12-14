@@ -18,7 +18,7 @@ export interface DirectoryTreePayload {
 const MARKDOWN_EXTENSIONS = new Set(['.md', '.markdown', '.mkd', '.mdx']);
 const VIEWABLE_EXTENSIONS = new Set(['.md', '.markdown', '.mkd', '.mdx', '.txt']);
 
-const IGNORED_DIRS = new Set([
+export const IGNORED_DIRS = new Set([
   '.git',
   'node_modules',
   'dist',

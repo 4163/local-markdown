@@ -242,6 +242,9 @@ contextBridge.exposeInMainWorld('localMarkdown', {
   getFileTree(): Promise<DirectoryTreePayload | null> {
     return ipcRenderer.invoke('app:get-file-tree');
   },
+  onFileTreeChanged(callback: (tree: DirectoryTreePayload) => void): () => void {
+    return subscribeIpc('app:file-tree-changed', callback);
+  },
   setSidebarTab(tab: SidebarTab): Promise<SidebarTab> {
     return ipcRenderer.invoke('app:set-sidebar-tab', tab);
   },

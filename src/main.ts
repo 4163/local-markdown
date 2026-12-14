@@ -20,6 +20,7 @@ import {
   isViewableDocument,
   normalizePathKey,
 } from './dirTree.js';
+import { DirectoryTreeWatcher } from './dirTreeWatcher.js';
 import {
   getFileAssocStatus,
   setFileAssocRegistered,
@@ -102,6 +103,8 @@ if (process.platform === 'win32') {
 interface ReaderWindow {
   rim: RimmedWindowHandle;
   watcher: ActiveFileWatcher;
+  treeWatcher: DirectoryTreeWatcher;
+  lastTreeJson: string | null;
   filePath: string | null;
   rootDir: string | null;
   readerMounted: boolean;
@@ -370,6 +373,17 @@ function handleWatchedFileChange(entry: ReaderWindow, nextContent: string): void
   pushLiveReload(entry, nextContent);
 }
 
+function handleDirectoryTreeChange(entry: ReaderWindow): void {
+  if (!entry.rootDir || !entry.filePath || !entry.readerMounted || entry.rim.webContents.isDestroyed()) {
+    return;
+  }
+  const tree = buildMarkdownFileTree(entry.rootDir, entry.filePath);
+  const nextJson = JSON.stringify(tree);
+  if (nextJson === entry.lastTreeJson) return;
+  entry.lastTreeJson = nextJson;
+  entry.rim.webContents.send('app:file-tree-changed', tree);
+}
+
 function resolveNavigableTarget(localPath: string): string | null {
   if (isViewableDocument(localPath)) {
     return localPath;
@@ -401,6 +415,10 @@ function loadFileInWindow(
   entry.filePath = resolved;
   updateWindowRootDir(entry, resolved, reRoot, rootDir);
   const rootChanged = entry.rootDir !== prevRoot;
+  if (rootChanged) {
+    entry.lastTreeJson = null;
+  }
+  entry.treeWatcher.watch(entry.rootDir);
   stateStore.recordRecentFile(resolved);
   broadcastRecentFiles();
 
@@ -415,6 +433,11 @@ function loadFileInWindow(
       if (entry.findVisible) closeFindBarInWindow(entry);
       const nextContent = fs.readFileSync(resolved, 'utf-8');
       entry.watcher.watch(resolved, nextContent);
+      const fileTree =
+        rootChanged && entry.rootDir ? buildMarkdownFileTree(entry.rootDir, resolved) : null;
+      if (fileTree) {
+        entry.lastTreeJson = JSON.stringify(fileTree);
+      }
       entry.rim.webContents.send('app:swap-document', {
         url: nextUrl,
         filePath: resolved,
@@ -423,7 +446,7 @@ function loadFileInWindow(
         isDark: resolveIsDarkTheme(),
         pushHistory,
         rootChanged,
-        fileTree: rootChanged && entry.rootDir ? buildMarkdownFileTree(entry.rootDir, resolved) : null,
+        fileTree,
         isLiveReload: false,
       });
       return;
@@ -570,6 +593,8 @@ function createReaderWindow(
   const entry: ReaderWindow = {
     rim,
     watcher: new ActiveFileWatcher((content) => handleWatchedFileChange(entry, content)),
+    treeWatcher: new DirectoryTreeWatcher(() => handleDirectoryTreeChange(entry)),
+    lastTreeJson: null,
     filePath: initialResolved,
     rootDir: initialRootDir
       ? path.resolve(initialRootDir)
@@ -600,7 +625,9 @@ function createReaderWindow(
     if (!localPath || !isViewableDocument(localPath)) {
       entry.filePath = null;
       entry.readerMounted = false;
+      entry.lastTreeJson = null;
       entry.watcher.watch(null);
+      entry.treeWatcher.watch(null);
       if (!win.isDestroyed()) {
         win.setTitle(APP_NAME);
       }
@@ -609,10 +636,15 @@ function createReaderWindow(
 
     const alreadyRecorded =
       entry.filePath !== null && normalizePathKey(entry.filePath) === normalizePathKey(localPath);
+    const prevRoot = entry.rootDir;
     entry.filePath = localPath;
     entry.readerMounted = false;
     updateWindowRootDir(entry, localPath);
+    if (entry.rootDir !== prevRoot) {
+      entry.lastTreeJson = null;
+    }
     entry.watcher.watch(localPath);
+    entry.treeWatcher.watch(entry.rootDir);
     if (!alreadyRecorded) {
       stateStore.recordRecentFile(localPath);
       broadcastRecentFiles();
@@ -726,6 +758,7 @@ function createReaderWindow(
     }
     destroyFindBarInWindow(entry, findBarContext.unregisterFindView);
     entry.watcher.close();
+    entry.treeWatcher.close();
     windowsByWebContentsId.delete(webContents.id);
   });
 
@@ -808,7 +841,9 @@ function registerIpcHandlers(): void {
     const entry = windowsByWebContentsId.get(event.sender.id);
     if (!entry?.filePath) return null;
     const rootDir = entry.rootDir ?? path.dirname(entry.filePath);
-    return buildMarkdownFileTree(rootDir, entry.filePath);
+    const tree = buildMarkdownFileTree(rootDir, entry.filePath);
+    entry.lastTreeJson = JSON.stringify(tree);
+    return tree;
   });
 
   ipcMain.handle('app:set-sidebar-tab', (_event: IpcMainInvokeEvent, tab: unknown) => {

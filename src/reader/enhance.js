@@ -52,6 +52,14 @@ function init() {
     getSwapToken: () => swap?.getSwapToken() ?? 0,
   });
 
+  if (bridge?.onFileTreeChanged) {
+    bridge.onFileTreeChanged((treeData) => {
+      if (sidebar.isMounted()) {
+        sidebar.refreshFileTree(treeData);
+      }
+    });
+  }
+
   swap = createSwapController({
     bridge,
     sidebar,
