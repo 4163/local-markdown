@@ -45,6 +45,7 @@ import {
   SCHEME,
 } from './protocol.js';
 import { attachWindowShortcuts } from './shortcuts.js';
+import { attachTextMenu } from './textMenu.js';
 import {
   AppStateStore,
   cyclePageTheme,
@@ -572,6 +573,7 @@ function createReaderWindow(
 
   const { win, webContents } = rim;
   win.removeMenu();
+  attachTextMenu(win, webContents);
 
   let revealed = false;
   let fallbackTimer: ReturnType<typeof setTimeout> | null = null;

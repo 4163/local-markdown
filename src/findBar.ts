@@ -1,5 +1,6 @@
 import { WebContentsView } from 'electron';
 import type { PageTheme } from './state.js';
+import { attachTextMenu } from './textMenu.js';
 import { RIM_INSET_PX, type RimmedWindowHandle } from './windowRim.js';
 
 const FIND_BAR_WIDTH = 352;
@@ -107,6 +108,7 @@ export function openFindBarInWindow<T extends FindBarHost>(
         },
       });
       findView.setBorderRadius(10);
+      attachTextMenu(entry.rim.win, findView.webContents);
       findView.setBackgroundColor(resolveFindBg(ctx.isDarkTheme()));
       entry.findView = findView;
       ctx.registerFindView(findView.webContents.id, entry);
