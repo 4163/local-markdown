@@ -15,13 +15,6 @@ function normalizePath(p) {
   return String(p || '').replace(/\\/g, '/').toLowerCase();
 }
 
-function containsActiveFile(node, activeNorm) {
-  if (node.type === 'file') {
-    return normalizePath(node.path) === activeNorm;
-  }
-  return Array.isArray(node.children) && node.children.some((c) => containsActiveFile(c, activeNorm));
-}
-
 export function createSidebar({ bridge, bootData, initialWidth, getSwapToken }) {
   let treeAsideEl = null;
   let rootLabelEl = null;
@@ -62,7 +55,7 @@ export function createSidebar({ bridge, bootData, initialWidth, getSwapToken }) 
     }
   }
 
-  function renderFileTree(treeData, priorDirExpanded = null) {
+  function renderFileTree(treeData, previous = null) {
     if (!treeAsideEl || !rootLabelEl) return;
     treeAsideEl.textContent = '';
     if (!treeData || !Array.isArray(treeData.entries)) {
@@ -85,6 +78,14 @@ export function createSidebar({ bridge, bootData, initialWidth, getSwapToken }) 
 
     activeFileNorm = normalizePath(treeData.activePath);
 
+    function needsReveal(node) {
+      if (node.type === 'file') {
+        const key = normalizePath(node.path);
+        return previous ? !previous.files.has(key) : key === activeFileNorm;
+      }
+      return node.children.some(needsReveal);
+    }
+
     function buildList(nodes, depth) {
       const ul = document.createElement('ul');
       ul.className = 'lm-tree-list';
@@ -94,10 +95,7 @@ export function createSidebar({ bridge, bootData, initialWidth, getSwapToken }) 
         const indentPx = 8 + depth * 14;
 
         if (node.type === 'dir') {
-          const dirNorm = normalizePath(node.path);
-          const expanded = priorDirExpanded?.has(dirNorm)
-            ? priorDirExpanded.get(dirNorm)
-            : containsActiveFile(node, activeFileNorm);
+          const expanded = previous?.expanded.has(normalizePath(node.path)) || needsReveal(node);
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'lm-tree-row lm-tree-row--dir';
@@ -168,16 +166,18 @@ export function createSidebar({ bridge, bootData, initialWidth, getSwapToken }) 
     if (!treeAsideEl || !rootLabelEl || !treeData || !Array.isArray(treeData.entries)) return;
     if (!renderedRootDirNorm || normalizePath(treeData.rootDir) !== renderedRootDirNorm) return;
 
-    const priorDirExpanded = new Map();
-    for (const btn of treeAsideEl.querySelectorAll('.lm-tree-row--dir[data-dir-path]')) {
-      priorDirExpanded.set(
-        normalizePath(btn.dataset.dirPath),
-        btn.getAttribute('aria-expanded') === 'true'
-      );
+    const expanded = new Set();
+    const files = new Set();
+    for (const btn of treeAsideEl.querySelectorAll('.lm-tree-row')) {
+      if (btn.dataset.filePath) {
+        files.add(normalizePath(btn.dataset.filePath));
+      } else if (btn.getAttribute('aria-expanded') === 'true') {
+        expanded.add(normalizePath(btn.dataset.dirPath));
+      }
     }
     const savedScrollTop = treeAsideEl.scrollTop;
 
-    renderFileTree(treeData, priorDirExpanded);
+    renderFileTree(treeData, { expanded, files });
     treeAsideEl.scrollTop = savedScrollTop;
   }
 
