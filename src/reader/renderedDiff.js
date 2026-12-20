@@ -1,9 +1,10 @@
 import { showBlockDetails } from './blockDetails.js';
 import { changedRuns, segmenter } from './diffUtils.js';
 
-const containers = 'ul,ol,blockquote,table,thead,tbody,tfoot,tr,dl';
-const prose = 'h1,h2,h3,h4,h5,h6,p,li,dt,dd,td,th';
+const containers = 'ul,ol,blockquote,dl';
+const prose = 'h1,h2,h3,h4,h5,h6,p,li,dt,dd';
 const blockChildren = 'p,h1,h2,h3,h4,h5,h6,ul,ol,blockquote,pre,table,div,dl';
+const nestedBlocks = 'pre,table,div,ul,ol';
 const atomic = 'img,svg,.katex,video,audio,canvas';
 const skip = '.md-reader__head-anchor,button';
 const callouts = ['info', 'tip', 'success', 'warning', 'danger'];
@@ -26,19 +27,9 @@ function blockStyle(el) {
     case 'OL': return el.start;
     case 'BLOCKQUOTE': return callouts.find(name => el.classList.contains(name)) ?? '';
     case 'TH':
-    case 'TD': return window.__lmDiff.cellAlignment(el);
+    case 'TD': return `${window.__lmDiff.cellAlignment(el)}:${el.colSpan}:${el.rowSpan}`;
     default: return '';
   }
-}
-
-function alignmentChanged(old, current) {
-  const before = old.tHead?.rows[0]?.cells;
-  const after = current.tHead?.rows[0]?.cells;
-  if (!before || !after || before.length !== after.length) return false;
-  for (let i = 0; i < before.length; i++) {
-    if (blockStyle(before[i]) !== blockStyle(after[i])) return true;
-  }
-  return false;
 }
 
 function signature(node) {
@@ -196,6 +187,106 @@ function insertRemoval(parent, node, next, undo) {
   return node;
 }
 
+// Keep exact matches as anchors and pair replacements in document order.
+function* tablePairs(before, after) {
+  let i = 0;
+  let j = 0;
+  for (const { removed, added, index } of changedRuns(compare(before, after))) {
+    while (j < index) yield [i++, j++];
+    for (let k = 0; k < Math.max(removed.length, added.length); k++) {
+      yield [k < removed.length ? i++ : null, k < added.length ? j++ : null];
+    }
+  }
+  while (j < after.length) yield [i++, j++];
+}
+
+function tableColumns(old, current) {
+  const before = old.tHead?.rows[0];
+  const after = current.tHead?.rows[0];
+  if (before && after) {
+    const left = blocks(before);
+    const right = blocks(after);
+    if (left.length !== right.length || left.some((cell, i) => cell.key !== right[i].key)) {
+      const unique = cells => new Set(cells.map(cell => cell.key)).size === cells.length;
+      if (unique(left) && unique(right)) return [...tablePairs(left, right)];
+    }
+  }
+  const width = old.rows[0]?.cells.length;
+  if (!width || width !== current.rows[0]?.cells.length) return null;
+  return Array.from({ length: width }, (_, i) => [i, i]);
+}
+
+function tableRows(section, shared, side) {
+  const width = section.parentElement.rows[0].cells.length;
+  const rows = [];
+  for (const row of section.rows) {
+    if (row.cells.length !== width) return null;
+    const cells = blocks(row);
+    if (cells.some(({ node }) => node.colSpan !== 1 || node.rowSpan !== 1)) return null;
+    // Ignore inserted and deleted columns when looking for unchanged rows.
+    const key = shared.map(pair => cells[pair[side]].key).join('');
+    rows.push({ row, cells, key });
+  }
+  return rows;
+}
+
+function diffTableRow(section, position, from, to, columns, undo) {
+  const row = to?.row ?? from.row;
+  if (!from) markAddition(row, undo);
+  if (!to) insertRemoval(section, row, section.rows[position] ?? null, undo);
+  for (const [index, [i, j]] of columns.entries()) {
+    const previous = from?.cells[i];
+    const cell = to?.cells[j];
+    if (!from || !to) {
+      // A new row has no value in a deleted column, and vice versa.
+      if (previous || cell) continue;
+      const blank = row.insertCell(index);
+      undo.push(() => blank.remove());
+    } else if (!previous) markAddition(cell.node, undo);
+    else if (!cell) insertRemoval(row, previous.node, row.cells[index] ?? null, undo);
+    else if (previous.key !== cell.key) inlineChanges(previous.node, cell.node, undo);
+  }
+}
+
+function tableChanges(old, current, undo) {
+  const columns = tableColumns(old, current);
+  if (!columns || old.children.length !== current.children.length) return false;
+  if (old.querySelector(nestedBlocks) || current.querySelector(nestedBlocks)) return false;
+  const shared = columns.filter(([i, j]) => i !== null && j !== null);
+  // Check the entire layout before moving any cells out of the old table.
+  const rows = [];
+  for (let s = 0; s < old.children.length; s++) {
+    const before = old.children[s];
+    const after = current.children[s];
+    if (before.tagName !== after.tagName) return false;
+    if (!before.rows) {
+      if (signature(before) !== signature(after)) return false;
+      continue;
+    }
+    const left = tableRows(before, shared, 0);
+    const right = tableRows(after, shared, 1);
+    if (!left || !right) return false;
+    let position = 0;
+    for (const [a, b] of tablePairs(left, right)) {
+      const unchanged = a !== null && b !== null && left[a].key === right[b].key;
+      if (!unchanged || columns.length !== shared.length) {
+        rows.push({ section: after, position, from: left[a], to: right[b] });
+      }
+      position++;
+      if (a === null || b === null || unchanged) continue;
+      for (const [i, j] of shared) {
+        const from = left[a].cells[i].node;
+        const to = right[b].cells[j].node;
+        if (from.tagName !== to.tagName || blockStyle(from) !== blockStyle(to)) return false;
+      }
+    }
+  }
+  for (const { section, position, from, to } of rows) {
+    diffTableRow(section, position, from, to, columns, undo);
+  }
+  return true;
+}
+
 function codeLines(code) {
   const lines = [];
   const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
@@ -306,7 +397,7 @@ function reconcile(before, after, undo) {
   const old = content(before);
   const current = content(after);
   if (old.tagName !== current.tagName || blockStyle(old) !== blockStyle(current)) return false;
-  if (current.matches('table') && alignmentChanged(old, current)) return false;
+  if (current.matches('table')) return tableChanges(old, current, undo);
   if (old.matches('[data-mermaid-source],[data-graphviz-source],.mermaid')
       || current.matches('[data-mermaid-source],[data-graphviz-source],.mermaid')) return false;
   const media = node => Array.from(node.querySelectorAll(atomic))
@@ -334,7 +425,7 @@ function reconcile(before, after, undo) {
     return true;
   }
   if (!current.matches(prose + ',.lm-diff-label,div')) return false;
-  if (old.querySelector('pre,table,div,ul,ol') || current.querySelector('pre,table,div,ul,ol')) return false;
+  if (old.querySelector(nestedBlocks) || current.querySelector(nestedBlocks)) return false;
   return inlineChanges(old, current, undo);
 }
 
