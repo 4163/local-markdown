@@ -37,6 +37,10 @@ export class ActiveFileWatcher {
     this.onChange = onChange;
   }
 
+  get content(): string | null {
+    return this.lastContent;
+  }
+
   watch(filePath: string | null, initialContent?: string): void {
     const resolved = filePath ? path.resolve(filePath) : null;
     const nextKey = resolved ? normalizePathKey(resolved) : null;

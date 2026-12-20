@@ -1,6 +1,10 @@
 /* Wrapper layout & control styles: sidebar tabs/resizer, bounded tables, panzoom diagrams, image gallery, and zero x-overflow flicker. */
 
 :root {
+  --lm-diff-added: #27834b;
+  --lm-diff-added-bg: rgb(46 160 83 / 11%);
+  --lm-diff-removed: #c04449;
+  --lm-diff-removed-bg: rgb(218 63 71 / 10%);
   --lm-side-width: 260px;
   --lm-side-header-h: 48px;
   --lm-side-footer-h: 0px;
@@ -19,6 +23,10 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-md-reader-theme='light']) {
+    --lm-diff-added: #65c48a;
+    --lm-diff-added-bg: rgb(74 190 116 / 14%);
+    --lm-diff-removed: #ed8589;
+    --lm-diff-removed-bg: rgb(236 101 109 / 13%);
     --lm-side-tab-bg: rgba(103, 133, 224, 0.14);
     --lm-side-tab-active-bg: #6785e0;
     --lm-side-tab-active-fg: #0b1020;
@@ -34,6 +42,10 @@
 }
 
 :root[data-md-reader-theme='dark'] {
+  --lm-diff-added: #65c48a;
+  --lm-diff-added-bg: rgb(74 190 116 / 14%);
+  --lm-diff-removed: #ed8589;
+  --lm-diff-removed-bg: rgb(236 101 109 / 13%);
   --lm-side-tab-bg: rgba(103, 133, 224, 0.14);
   --lm-side-tab-active-bg: #6785e0;
   --lm-side-tab-active-fg: #0b1020;
@@ -56,6 +68,10 @@ body.md-reader {
 body.lm-booting,
 body.lm-booting * {
   transition: none !important;
+}
+
+body.lm-booting .md-reader__body {
+  visibility: hidden;
 }
 
 body.md-reader .md-reader__body .md-reader__markdown-content {
@@ -203,6 +219,7 @@ body.md-reader .lm-side-tab[aria-selected='true'] {
   color: var(--lm-side-tab-active-fg);
 }
 
+.lm-diff-toggle:focus-visible,
 body.md-reader .lm-side-tab:focus-visible,
 body.md-reader .lm-side-root:focus-visible,
 body.md-reader .lm-side-action:focus-visible,
@@ -213,6 +230,252 @@ body.md-reader .lm-diagram-controls .md-reader__btn:focus-visible,
 .lm-gallery__close:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 1px;
+}
+
+.lm-diff-toggle {
+  position: absolute;
+  right: 56px;
+}
+
+@media screen and (max-width: 1460px) {
+  body.md-reader .md-reader__button-wrap > :is(.lm-diff-toggle,.md-reader__btn--code-toggle,.md-reader__btn--side-expand) {
+    backdrop-filter: none;
+  }
+
+  body.md-reader .md-reader__button-wrap > :is(.lm-diff-toggle,.md-reader__btn--code-toggle,.md-reader__btn--side-expand):not(:hover,:active) {
+    background: transparent;
+  }
+
+  body.md-reader .md-reader__button-wrap > .lm-diff-toggle {
+    right: 32px;
+  }
+
+  body.md-reader .md-reader__button-wrap > .md-reader__btn--code-toggle {
+    right: 0;
+  }
+
+  body.md-reader .md-reader__button-wrap > .md-reader__btn--side-expand {
+    left: 0;
+  }
+}
+
+ins.lm-diff-word,
+[data-lm-diff='added'],
+.lm-diff-line[data-lm-line='added'] {
+  --lm-change: var(--lm-diff-added);
+  --lm-wash: var(--lm-diff-added-bg);
+  --lm-sign: '+';
+}
+
+del.lm-diff-word,
+[data-lm-diff='removed'],
+.lm-diff-line[data-lm-line='removed'] {
+  --lm-change: var(--lm-diff-removed);
+  --lm-wash: var(--lm-diff-removed-bg);
+  --lm-sign: '−';
+}
+
+body.md-reader article.md-reader__markdown-content .lm-diff-word {
+  background: var(--lm-wash);
+  color: inherit;
+  border-radius: 3px;
+  padding-inline: 0.06em;
+  text-decoration: none;
+  box-shadow: inset 0 -1px var(--lm-change);
+  box-decoration-break: clone;
+}
+
+body.md-reader article.md-reader__markdown-content del.lm-diff-word {
+  box-shadow: none;
+  text-decoration: line-through 1px var(--lm-change);
+  text-decoration-skip-ink: none;
+}
+
+.lm-diff-word + .lm-diff-word {
+  margin-inline-start: 0.22em;
+}
+
+.lm-diff-word a:not([href]) {
+  color: inherit;
+}
+
+body.md-reader .md-reader__body article.md-reader__markdown-content pre > code.lm-diff-original,
+.lm-diff-newline {
+  display: none;
+}
+
+body.md-reader .md-reader__body article.md-reader__markdown-content pre > code.lm-diff-code {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr);
+  padding: 10px 0;
+  overflow-x: auto;
+}
+
+body.md-reader .md-reader__body article.md-reader__markdown-content pre > code.lm-diff-code[lang],
+body.md-reader .md-reader__body article.md-reader__markdown-content pre:has(> .md-reader__btn--copy) > code.lm-diff-code {
+  padding-top: 26px;
+}
+
+.lm-diff-code > .lm-diff-line {
+  position: relative;
+  min-height: 1.6em;
+  padding-inline: 32px 16px;
+  white-space: pre;
+}
+
+.lm-diff-line[data-lm-line] {
+  background: var(--lm-wash);
+}
+
+body.md-reader article.md-reader__markdown-content .lm-diff-line[data-lm-line] .hljs-comment {
+  color: color-mix(in srgb, var(--hljs-mono-3) 50%, var(--color-text-primary));
+}
+
+.lm-diff-line[data-lm-line]::before {
+  content: var(--lm-sign);
+  position: absolute;
+  left: 8px;
+  width: 16px;
+  color: var(--lm-change);
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+  user-select: none;
+}
+
+body.md-reader article.md-reader__markdown-content [data-lm-diff] {
+  position: relative;
+  background-color: var(--lm-wash);
+}
+
+body.md-reader article.md-reader__markdown-content [data-lm-diff]:not(li,tr,td,th,thead,tbody,tfoot,blockquote,ul,ol) {
+  padding: 4px 10px;
+  margin-inline: -10px;
+  border-radius: 4px;
+  box-shadow: inset 3px 0 var(--lm-change);
+}
+
+body.md-reader article.md-reader__markdown-content :is(ul,ol,blockquote)[data-lm-diff] {
+  margin-inline: -10px;
+  padding-block: 4px;
+  padding-inline-end: 10px;
+  border-radius: 4px;
+  box-shadow: inset 3px 0 var(--lm-change);
+}
+
+body.md-reader article.md-reader__markdown-content :is(ul,ol)[data-lm-diff] {
+  padding-inline-start: 38px;
+}
+
+body.md-reader article.md-reader__markdown-content blockquote[data-lm-diff] {
+  padding-inline-start: 33px;
+}
+
+article [data-lm-diff]:not(tr,td,th,thead,tbody,tfoot)::before,
+article tr[data-lm-diff] > :first-child::before {
+  content: var(--lm-sign);
+  position: absolute;
+  left: -24px;
+  top: 4px;
+  width: 16px;
+  text-align: center;
+  font: 600 14px/25.6px Consolas, monospace;
+  color: var(--lm-change);
+  pointer-events: none;
+}
+
+body.md-reader article.md-reader__markdown-content li[data-lm-diff] {
+  padding-block: 2px;
+  border-radius: 3px;
+  box-shadow: -28px 0 var(--lm-wash);
+}
+
+article li[data-lm-diff]::before {
+  left: -48px;
+  top: 0;
+  width: 16px;
+  bottom: 0;
+  border-right: 2px solid var(--lm-change);
+}
+
+article .lm-diff-word code {
+  background: transparent !important;
+}
+
+body.md-reader article [data-lm-diff] > .lm-diagram-block:not(.lm-diagram-expanded) {
+  background: transparent;
+}
+
+article tr[data-lm-diff] > :first-child {
+  position: relative;
+}
+
+article tr[data-lm-diff] > :first-child::before {
+  left: 0;
+  top: 0.6em;
+  width: 12px;
+}
+
+body.md-reader article.md-reader__markdown-content div[data-lm-diff] {
+  margin-block: 22px;
+}
+
+body.md-reader article.md-reader__markdown-content div[data-lm-diff]:has(> .lm-table-wrap) {
+  width: fit-content;
+  max-width: 100%;
+}
+
+body.md-reader article.md-reader__markdown-content div[data-lm-diff] > :is(pre,.lm-table-wrap,.lm-diagram-block,.mermaid) {
+  margin-block: 0;
+}
+
+body.md-reader article.md-reader__markdown-content :is(h1,h2,h3,h4,h5,h6)[data-lm-diff] > .md-reader__head-anchor {
+  left: -48px;
+  margin-left: 0;
+  padding-right: 0;
+  width: 20px;
+  font-size: 16px;
+  text-align: center;
+}
+
+body.md-reader article.md-reader__markdown-content blockquote > [data-lm-diff]::before {
+  left: -14px;
+}
+
+body.md-reader article.md-reader__markdown-content .lm-diff-details {
+  margin: 14px -10px 8px;
+  padding-block: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  overflow-x: auto;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr);
+  font: 12px/1.7 Consolas, monospace;
+}
+
+.lm-diff-details > .lm-diff-line {
+  position: relative;
+  min-height: 1.7em;
+  padding-inline: 32px 12px;
+  white-space: pre;
+}
+
+.lm-diff-detail-word {
+  font-weight: 700;
+  box-shadow: inset 0 -1px var(--lm-change);
+}
+
+body.md-reader article.md-reader__markdown-content .lm-diff-diagram-added {
+  color: var(--lm-diff-added) !important;
+  fill: var(--lm-diff-added) !important;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+
+body.md-reader article.md-reader__markdown-content .lm-diff-diagram-removed {
+  color: var(--lm-diff-removed) !important;
+  fill: var(--lm-diff-removed) !important;
+  text-decoration: line-through;
 }
 
 body.md-reader .lm-side-root {
@@ -430,6 +693,10 @@ body.md-reader.side-collapsed .lm-side-resizer {
 }
 
 @media screen and (max-width: 960px) {
+  body.md-reader pre.md-reader__code-block > code.hljs[lang]:not([lang='bash']) {
+    padding-top: 26px;
+  }
+
   body.md-reader .md-reader__body {
     --side-width: 0px;
   }
@@ -537,6 +804,20 @@ body.md-reader .lm-tree-empty {
 }
 
 /* Diagram block (Mermaid & Graphviz): borderless pan/zoom canvas, idle-fading controls, seamless fixed fullscreen. */
+.md-reader__graphviz-svg .graph:not(:has(> polygon)) {
+  color: var(--color-text-primary);
+
+  & :is(.edge, .node) [stroke='black'] {
+    stroke: currentColor;
+  }
+
+  & .edge [fill='black'],
+  & .edge text:not([fill]),
+  & .node:has(> [fill='none']) text:not([fill]) {
+    fill: currentColor;
+  }
+}
+
 body.md-reader .lm-diagram-block {
   position: relative;
   margin: 1rem 0;

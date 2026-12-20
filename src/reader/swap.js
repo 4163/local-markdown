@@ -20,6 +20,15 @@ function scrollAfterSwap(hash) {
   window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 }
 
+async function prewarmDiagrams(source, theme) {
+  if (!source) return;
+  const hasDot = /^```[ \t]*(?:dot|graphviz|digraph)\b/im.test(source);
+  await Promise.allSettled([
+    window.__lmPrewarmMermaid?.(source, theme),
+    hasDot && window.__lmPrewarmGraphviz?.(),
+  ]);
+}
+
 export function createSwapController({
   bridge,
   sidebar,
@@ -27,9 +36,11 @@ export function createSwapController({
   cleanupDiagrams,
   exitExpandedDiagram,
   closeImageGallery,
+  prepareDiff,
 }) {
   let swapWaiter = null;
   let swapToken = 0;
+  let pendingNavigation = null;
 
   function waitForArticleMutation(article, timeoutMs = 80) {
     return new Promise((resolve) => {
@@ -48,10 +59,18 @@ export function createSwapController({
   }
 
   async function handleSwapDocument(payload) {
+    // The watcher can send newer content before the first swap commits.
+    if (!payload.isLiveReload) pendingNavigation = payload;
+    else if (pendingNavigation && pendingNavigation.filePath !== payload.filePath) return;
+    const navigation = pendingNavigation;
     const token = ++swapToken;
-    const isLiveReload = Boolean(payload.isLiveReload);
     exitExpandedDiagram();
-    if (!isLiveReload) {
+    const savedScrollX = window.scrollX;
+    const savedScrollY = window.scrollY;
+    const diff = prepareDiff();
+    const theme = payload.isDark ? 'dark' : 'default';
+    const diagrams = prewarmDiagrams(payload.content, theme);
+    if (!payload.isLiveReload) {
       closeImageGallery();
       if (payload.rootChanged && payload.fileTree) {
         sidebar.renderFileTree(payload.fileTree);
@@ -60,28 +79,23 @@ export function createSwapController({
       }
     }
 
-    if (typeof window.__lmPrewarmMermaid === 'function' && payload.content) {
-      try {
-        await Promise.race([
-          window.__lmPrewarmMermaid(payload.content, payload.isDark ? 'dark' : 'default'),
-          new Promise((r) => setTimeout(r, 400)),
-        ]);
-      } catch {}
-      if (token !== swapToken) return;
-    }
+    // Warm the baseline only if Git has already returned.
+    await Promise.race([
+      diagrams.then(() => token === swapToken && prewarmDiagrams(diff?.diagramSource, theme)),
+      new Promise(resolve => setTimeout(resolve, diff?.enabled ? 1500 : 400)),
+    ]);
+    if (token !== swapToken) return;
 
-    if (!isLiveReload && !document.body.classList.contains('md-reader')) {
+    if (navigation && !document.body.classList.contains('md-reader')) {
       document.querySelector('.md-reader__btn--code-toggle')?.click();
     }
 
-    if (!isLiveReload && payload.pushHistory && location.href !== payload.url) {
-      history.pushState({ filePath: payload.filePath }, '', payload.url);
+    if (navigation?.pushHistory && location.href !== navigation.url) {
+      history.pushState({ filePath: navigation.filePath }, '', navigation.url);
     }
 
     cleanupDiagrams();
 
-    const savedScrollX = window.scrollX;
-    const savedScrollY = window.scrollY;
     const article = document.querySelector('article.md-reader__markdown-content');
     const mutationPromise = waitForArticleMutation(article);
 
@@ -89,15 +103,17 @@ export function createSwapController({
 
     await mutationPromise;
     if (token !== swapToken) return;
+    pendingNavigation = null;
 
     if (article) {
       enhanceArticle(article);
+      void diff?.apply();
     }
 
-    if (isLiveReload) {
-      window.scrollTo({ left: savedScrollX, top: savedScrollY, behavior: 'instant' });
+    if (navigation) {
+      scrollAfterSwap(navigation.hash);
     } else {
-      scrollAfterSwap(payload.hash);
+      window.scrollTo({ left: savedScrollX, top: savedScrollY, behavior: 'instant' });
     }
   }
 

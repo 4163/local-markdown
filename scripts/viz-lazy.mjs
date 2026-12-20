@@ -1,12 +1,21 @@
-let vizModulePromise = null;
+let vizPromise = null;
 
-export async function instance() {
-  if (!vizModulePromise) {
-    vizModulePromise = import('@viz-js/viz-real').catch((err) => {
-      vizModulePromise = null;
-      throw err;
-    });
-  }
-  const mod = await vizModulePromise;
-  return mod.instance();
+async function loadViz() {
+  const mod = await import('@viz-js/viz-real');
+  const viz = await mod.instance();
+  return {
+    renderSVGElement(source) {
+      return viz.renderSVGElement(source, { graphAttributes: { bgcolor: 'transparent' } });
+    },
+  };
 }
+
+export function instance() {
+  vizPromise ??= loadViz().catch((err) => {
+    vizPromise = null;
+    throw err;
+  });
+  return vizPromise;
+}
+
+window.__lmPrewarmGraphviz = instance;

@@ -8,7 +8,10 @@ module.exports = {
   ...prodConfig,
   context: SUBMODULE_DIR,
   entry: {
-    content: path.join(SUBMODULE_DIR, 'src', 'main.ts'),
+    content: [
+      path.join(__dirname, 'reader-diff.mjs'),
+      path.join(SUBMODULE_DIR, 'src', 'main.ts'),
+    ],
   },
   output: {
     ...prodConfig.output,

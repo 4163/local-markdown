@@ -17,6 +17,7 @@ import {
   findDirectoryReadme,
   findInitialMarkdownFile,
   isPathInsideDir,
+  isMarkdownFile,
   isViewableDocument,
   normalizePathKey,
 } from './dirTree.js';
@@ -27,6 +28,7 @@ import {
   type FileAssocStatus,
 } from './fileAssoc.js';
 import { ActiveFileWatcher } from './fileWatcher.js';
+import { getGitDiff } from './gitDiff.js';
 import {
   closeFindBarInWindow,
   destroyFindBarInWindow,
@@ -145,6 +147,7 @@ function buildReaderBootstrapScript(assetVersion: string): string {
 
     const bootData = bridge && bridge.getBootData ? bridge.getBootData() : null;
     window.__lmBootData = bootData;
+    window.__lmInitialDiff = bridge.getGitDiff().catch(() => null);
 
     const bootTarget = document.body || document.documentElement;
     if (bootTarget) bootTarget.classList.add('lm-booting');
@@ -837,6 +840,12 @@ function registerIpcHandlers(): void {
     fileAssocResolved = true;
     broadcastFileAssocStatus(status);
     return status;
+  });
+
+  ipcMain.handle('app:git-diff', (event: IpcMainInvokeEvent) => {
+    const entry = windowsByWebContentsId.get(event.sender.id);
+    if (!entry?.filePath || !isMarkdownFile(entry.filePath) || entry.watcher.content === null) return null;
+    return getGitDiff(entry.filePath, entry.watcher.content);
   });
 
   ipcMain.handle('app:get-file-tree', (event: IpcMainInvokeEvent) => {

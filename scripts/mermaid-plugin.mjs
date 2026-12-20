@@ -250,7 +250,8 @@ function addCrossingJumpArcs(svgMarkup) {
 
 async function flushPendingDiagrams() {
   renderQueued = false;
-  if (inflightFlush) {
+  // Another waiter can start a new batch while this one is suspended.
+  while (inflightFlush) {
     await inflightFlush;
   }
 
@@ -314,10 +315,9 @@ const MERMAID_FENCE_RE = /^```[ \t]*mermaid[ \t]*\r?\n([\s\S]*?)^```[ \t]*$/gim;
 async function prewarmMermaid(markdownText, theme) {
   if (typeof markdownText !== 'string' || !markdownText.includes('mermaid')) return;
   const normalized = theme === 'dark' ? 'dark' : 'default';
-  MERMAID_FENCE_RE.lastIndex = 0;
-  let match;
-  while ((match = MERMAID_FENCE_RE.exec(markdownText)) !== null) {
-    const code = match[1].trim();
+  for (const match of markdownText.matchAll(MERMAID_FENCE_RE)) {
+    // Match markdown-it's newline normalization so Windows files hit the SVG cache.
+    const code = match[1].replace(/\r\n?/g, '\n').trim();
     if (!code || getCachedSvg(normalized, code) !== undefined) continue;
     // Skip Graphviz DOT blocks inside mermaid fences; md-reader's graphviz plugin owns those.
     if (GRAPHVIZ_SOURCE_PREFIX.test(code)) continue;

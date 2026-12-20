@@ -27,40 +27,50 @@ local-markdown/
 
 | Layer | Technology | Role |
 |---|---|---|
-| **Desktop shell** | [Electron](https://www.electronjs.org) `45.5.0` | Window host, `local-md://` protocol, `chrome.*` shim, single-instance multi-window |
-| **Language** | [TypeScript](https://www.typescriptlang.org) `^5.7.3` | Strict ESM main process and isolated CJS preload compilation |
-| **Diagrams** | [Mermaid](https://mermaid.js.org) `^11.17.2` / `@mermaid-js/layout-elk` `^0.2.3` | Lazy-loaded diagrams and ELK orthogonal layout with schematic wire-crossing jump arcs |
-| **Bundler** | Webpack 5 / `esbuild-loader` (via `md-reader`) | Bundles the `content.js` entry and async diagram chunks |
-| **Markdown engine** | `markdown-it` / KaTeX / `highlight.js` / `@viz-js/viz` (via `md-reader`) | GFM, math, syntax highlighting, and lazy-loaded Graphviz WASM |
-| **Windows integration** | C# / .NET Framework 4.x / PowerShell | `local-markdown.exe` launcher, `.ico` generation, per-user `.md` file association |
+| **Desktop shell** | [Electron](https://www.electronjs.org) `45.5.0` | Hosts multiple windows in one app instance and serves files over `local-md://` |
+| **Language** | [TypeScript](https://www.typescriptlang.org) `^5.7.3` | Type-checks the ES module main process and isolated CommonJS preload in strict mode |
+| **Markdown engine** | `markdown-it`, KaTeX, `highlight.js` (via `md-reader`) | Renders Markdown, math, and syntax-highlighted code |
+| **Diagrams** | [Mermaid](https://mermaid.js.org) `^11.17.2`, `@mermaid-js/layout-elk` `^0.2.3`, `@viz-js/viz` (via `md-reader`) | Renders Mermaid with ELK layout and Graphviz with WebAssembly |
+| **Git diff** | Git, `diff` `^9.0.0`, `dompurify` `^3.5.1` | Sanitizes the rendered `HEAD` revision and compares it with the open document |
+| **Bundler** | Webpack 5, `esbuild-loader` (via `md-reader`) | Bundles `content.js` and the on-demand diagram chunks |
 
 ## How it extends md-reader
 
 ### Stack-based additions
 
-- **Electron protocol and extension shim.** Registers a `local-md://` protocol handler and a `chrome.*` storage/runtime shim so the `md-reader` content bundle runs inside Electron without Chrome extension APIs.
-- **Lazy Mermaid v11 with ELK layout.** Loads Mermaid and `@mermaid-js/layout-elk` on demand only when a document contains Mermaid blocks, adding schematic wire-crossing jump arcs for orthogonal ELK edges.
-- **Lazy Graphviz WASM.** Aliases `@viz-js/viz` to a dynamic-import shim so the Graphviz WASM binary loads only when a document renders a DOT block.
-- **Native C# launcher.** `local-markdown.exe` spawns Electron without a console window and passes file arguments through; Electron's single-instance lock hands them off to any running window.
+- **Electron protocol and extension shim.** Electron serves documents and reader assets over `local-md://`. Before `content.js` loads, the app installs the `chrome.*` storage, messaging, and localization APIs that `md-reader` uses.
+- **Lazy Mermaid v11 with ELK layout.** The reader loads Mermaid and `@mermaid-js/layout-elk` on demand, draws jump arcs at orthogonal edge crossings, and caches SVGs by source and theme.
+- **Lazy Graphviz WASM.** Webpack aliases `@viz-js/viz` to a loader that imports Graphviz on demand and reuses one renderer for all DOT diagrams on the page.
+- **Native C# launcher.** `local-markdown.exe` starts Electron without a console window. Electron's single-instance lock forwards file arguments to the running app.
 
 ### Custom desktop additions
 
-- **Window chrome and sidebar.** Inset rounded window rim paired with a resizable Files and Outline sidebar showing the active directory tree alongside document headings.
-- **In-place navigation and live reload.** Zero-flicker in-place document swap with back/forward history and automatic live reload via file watching.
-- **Diagram and image viewers.** Pan, zoom, and fullscreen controls on rendered diagrams, plus a multi-image lightbox gallery for document images.
-- **Search and tables.** Floating `Ctrl+F` find bar with match stepping and bounded, focusable wide tables.
-- **File handling and persistence.** File and folder drag-and-drop (ignoring folders without Markdown files), per-user `.md`, `.markdown`, `.mkd`, and `.mdx` Windows file associations (plus `.txt` viewing), auto/light/dark theme sync, and atomic persistence of reader settings, recent files, sidebar tab, and last open directory in `%AppData%\Local Markdown\state.json`.
+- **Window chrome and sidebar.** A rounded inset frame surrounds the reader and its resizable sidebar with Files and Outline tabs.
+- **In-place navigation and live reload.** The reader tracks which files you visit for back and forward navigation. Saved edits appear in place without adding history entries.
+- **Git diff.** With Git on `PATH`, the ± button beside Toggle raw highlights staged and unstaged changes against `HEAD` in the rendered document.
+- **Diagram and image viewers.** Mermaid and Graphviz diagrams support pan, zoom, and fullscreen viewing. The image gallery includes thumbnails, zoom, and rotation.
+- **Search and tables.** `Ctrl+F` opens a floating find bar. Wide tables scroll horizontally within the page.
+- **File handling.** The app accepts dropped files and folders and supports per-user Windows associations for `.md`, `.markdown`, `.mkd`, and `.mdx`.
+- **Preferences.** The app saves reader settings, recent files, the selected sidebar tab, and the last folder in `%AppData%\Local Markdown\state.json`.
+
+## Keyboard shortcuts
 
 | Shortcut | Action |
 |---|---|
-| `Ctrl+O` | Open file dialog |
-| `Ctrl+F` | Open find bar (`Enter`/`F3` next, `Shift+Enter`/`Shift+F3` previous, `Esc` close) |
-| `Ctrl+W` | Close current window |
-| `Ctrl+R` / `F5` | Reload active document |
-| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom in, zoom out, reset zoom |
-| `Alt+Left` / `Alt+Right` | Navigate document history back and forward |
-| `Alt+Shift+T` | Toggle light and dark theme |
-| `Alt+Shift+C` | Toggle centered layout |
+| `Ctrl+O` | Open a file |
+| `Ctrl+W` | Close the window |
+| `Ctrl+R` or `F5` | Reload the document |
+| `Alt+Left` / `Alt+Right` | Go back / forward |
+| `Ctrl+F` | Open the find bar |
+| `Enter` or `F3` | Find the next match |
+| `Shift+Enter` or `Shift+F3` | Find the previous match |
+| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom in / out / reset |
+| `Alt+Shift+T` | Switch between light and dark themes |
+| `Alt+Shift+C` | Toggle the centered layout |
+| `Left` / `Right` | View the previous / next image in the gallery |
+| `+` / `-` / `0` | Zoom in / out / reset in the gallery |
+| `R` | Rotate the image clockwise |
+| `Esc` | Close the find bar or gallery, or exit an expanded diagram |
 
 ## Building
 

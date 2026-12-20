@@ -239,6 +239,9 @@ contextBridge.exposeInMainWorld('localMarkdown', {
   dispatchReaderMessage(message: RuntimeMessage): void {
     dispatchToReaderListeners(message);
   },
+  getGitDiff(): Promise<string | null> {
+    return ipcRenderer.invoke('app:git-diff');
+  },
   getFileTree(): Promise<DirectoryTreePayload | null> {
     return ipcRenderer.invoke('app:get-file-tree');
   },

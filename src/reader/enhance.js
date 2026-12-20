@@ -1,4 +1,5 @@
 import { createSidebar } from './sidebar.js';
+import { installGitDiff } from './gitDiff.js';
 import {
   enhanceDiagramElement,
   cleanupDiagrams,
@@ -45,6 +46,7 @@ function init() {
   }
 
   let swap = null;
+  let gitDiff = null;
   const sidebar = createSidebar({
     bridge,
     bootData,
@@ -67,6 +69,7 @@ function init() {
     cleanupDiagrams,
     exitExpandedDiagram,
     closeImageGallery,
+    prepareDiff: () => gitDiff?.prepareSwap(),
   });
 
   installImageGallery();
@@ -82,24 +85,22 @@ function init() {
   let articleObserver = null;
   let initialRevealSent = false;
 
-  function finishInitialReveal(article) {
+  async function finishInitialReveal(article) {
     if (initialRevealSent) return;
     initialRevealSent = true;
 
-    const flushPromise =
-      typeof window.__lmFlushDiagrams === 'function'
-        ? Promise.race([window.__lmFlushDiagrams(), new Promise((r) => setTimeout(r, 600))])
-        : Promise.resolve();
-
-    void flushPromise.finally(() => {
-      if (article) {
-        enhanceArticle(article);
-      }
+    try {
+      await Promise.race([
+        window.__lmFlushDiagrams?.(),
+        new Promise(resolve => setTimeout(resolve, 1500)),
+      ]);
+    } finally {
+      enhanceArticle(article);
       requestAnimationFrame(() => {
         document.body.classList.remove('lm-booting');
         bridge?.notifyReadyToShow?.();
       });
-    });
+    }
   }
 
   function scan() {
@@ -115,6 +116,7 @@ function init() {
     if (article && observedArticle !== article) {
       articleObserver?.disconnect();
       observedArticle = article;
+      gitDiff = installGitDiff(bridge, article);
       enhanceArticle(article);
       articleObserver = new MutationObserver(() => {
         if (isEnhancing) return;
@@ -122,7 +124,7 @@ function init() {
         swap.notifyArticleMutated();
       });
       articleObserver.observe(article, { childList: true, subtree: true });
-      finishInitialReveal(article);
+      void finishInitialReveal(article);
     }
   }
 
