@@ -1,4 +1,8 @@
-import { applyTheme, createFileAssocController } from 'local-md://app/shared.js';
+import {
+  applyTheme,
+  createFileAssocController,
+  createSingleInstanceToggle,
+} from 'local-md://app/shared.js';
 
 const dropCard = document.getElementById('drop-card');
 const openBtn = document.getElementById('open-btn');
@@ -66,6 +70,7 @@ window.addEventListener('drop', () => {
   dropCard.classList.remove('drag-over');
 });
 
+assocBar.after(createSingleInstanceToggle(window.localMarkdown));
 const assocController = createFileAssocController({
   bridge: window.localMarkdown,
   container: assocBar,

@@ -223,6 +223,15 @@ contextBridge.exposeInMainWorld('localMarkdown', {
   onFileAssocChanged(callback: (status: FileAssocStatus) => void): () => void {
     return subscribeIpc('app:file-assoc-changed', callback);
   },
+  getSingleInstance(): Promise<boolean> {
+    return ipcRenderer.invoke('app:get-single-instance');
+  },
+  setSingleInstance(enabled: boolean): void {
+    ipcRenderer.send('app:set-single-instance', enabled);
+  },
+  onSingleInstanceChanged(callback: (enabled: boolean) => void): () => void {
+    return subscribeIpc('app:single-instance-changed', callback);
+  },
   notifyReadyToShow(): void {
     ipcRenderer.send('app:ready-to-show');
   },

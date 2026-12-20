@@ -6,6 +6,30 @@ export function applyTheme(theme) {
   }
 }
 
+export function createSingleInstanceToggle(bridge) {
+  const row = document.createElement('div');
+  row.className = 'lm-single-instance';
+  const label = 'Single instance mode';
+
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.setAttribute('role', 'switch');
+  input.setAttribute('aria-label', label);
+  input.title = 'Open files from Explorer in the last active window';
+  input.disabled = true;
+  row.append(label, input);
+
+  function render(enabled) {
+    input.checked = enabled;
+    input.disabled = false;
+  }
+
+  input.addEventListener('change', () => bridge.setSingleInstance(input.checked));
+  bridge.onSingleInstanceChanged(render);
+  void bridge.getSingleInstance().then(render);
+  return row;
+}
+
 export function createFileAssocController({
   bridge,
   container,

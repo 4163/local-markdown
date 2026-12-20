@@ -120,6 +120,7 @@ interface ReaderWindow {
 
 const windowsByWebContentsId = new Map<number, ReaderWindow>();
 const windowsByFindContentsId = new Map<number, ReaderWindow>();
+let lastFocusedContentsId: number | undefined;
 
 let stateStore: AppStateStore;
 let sessionSidebarWidth = DEFAULT_SIDEBAR_WIDTH;
@@ -286,11 +287,10 @@ function broadcastRecentFiles(): void {
   }
 }
 
-function broadcastFileAssocStatus(status: FileAssocStatus): void {
-  cachedFileAssocStatus = status;
+function broadcastSetting(channel: string, value: FileAssocStatus | boolean): void {
   for (const entry of windowsByWebContentsId.values()) {
     if (!entry.rim.webContents.isDestroyed()) {
-      entry.rim.webContents.send('app:file-assoc-changed', status);
+      entry.rim.webContents.send(channel, value);
     }
   }
 }
@@ -310,7 +310,7 @@ function resolveFileAssocStatus(): Promise<FileAssocStatus> {
     fileAssocResolved = true;
     cachedFileAssocStatus = status;
     if (changed) {
-      broadcastFileAssocStatus(status);
+      broadcastSetting('app:file-assoc-changed', status);
     }
     return status;
   });
@@ -615,6 +615,9 @@ function createReaderWindow(
   };
   windowsByWebContentsId.set(webContents.id, entry);
 
+  win.on('focus', () => {
+    lastFocusedContentsId = webContents.id;
+  });
   win.contentView.on('bounds-changed', () => layoutFindBar(entry));
 
   webContents.once('did-finish-load', () => {
@@ -838,8 +841,17 @@ function registerIpcHandlers(): void {
   ipcMain.handle('app:set-file-assoc', async (_event: IpcMainInvokeEvent, register: unknown) => {
     const status = await setFileAssocRegistered(PACKAGE_ROOT, Boolean(register));
     fileAssocResolved = true;
-    broadcastFileAssocStatus(status);
+    cachedFileAssocStatus = status;
+    broadcastSetting('app:file-assoc-changed', status);
     return status;
+  });
+
+  ipcMain.handle('app:get-single-instance', () => stateStore.getSingleInstance());
+
+  ipcMain.on('app:set-single-instance', (_event, enabled: unknown) => {
+    if (typeof enabled !== 'boolean') return;
+    stateStore.setSingleInstance(enabled);
+    broadcastSetting('app:single-instance-changed', enabled);
   });
 
   ipcMain.handle('app:git-diff', (event: IpcMainInvokeEvent) => {
@@ -1018,24 +1030,27 @@ function registerIpcHandlers(): void {
   });
 }
 
-function getFocusedWindow(): ReaderWindow | undefined {
-  for (const entry of windowsByWebContentsId.values()) {
-    if (!entry.rim.win.isDestroyed() && entry.rim.win.isFocused()) {
-      return entry;
-    }
-  }
-  return windowsByWebContentsId.values().next().value;
+function getLastActiveWindow(): ReaderWindow | undefined {
+  const last = lastFocusedContentsId === undefined
+    ? undefined
+    : windowsByWebContentsId.get(lastFocusedContentsId);
+  return last ?? windowsByWebContentsId.values().next().value;
+}
+
+function openLaunchedFile(filePath: string): void {
+  const target = stateStore.getSingleInstance() ? getLastActiveWindow() : undefined;
+  openFileSmart(filePath, target);
 }
 
 function handleSecondInstance(commandLine: string[], workingDirectory: string): void {
   const files = extractMarkdownArgs(commandLine, workingDirectory);
   if (files.length > 0) {
     for (const filePath of files) {
-      openFileSmart(filePath);
+      openLaunchedFile(filePath);
     }
     return;
   }
-  const existing = getFocusedWindow();
+  const existing = getLastActiveWindow();
   if (existing) {
     focusWindow(existing);
   } else {
@@ -1054,7 +1069,7 @@ if (!gotLock) {
       pendingOpenFiles.push(filePath);
       return;
     }
-    openFileSmart(filePath);
+    openLaunchedFile(filePath);
   });
 
   app.on('second-instance', (_event, commandLine, workingDirectory) => {
@@ -1099,7 +1114,7 @@ if (!gotLock) {
         ...extractMarkdownArgs(process.argv, process.cwd()),
       ];
       for (const filePath of cliFiles) {
-        openFileSmart(filePath);
+        openLaunchedFile(filePath);
       }
 
       for (const queued of pendingSecondInstances.splice(0)) {

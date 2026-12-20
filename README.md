@@ -1,6 +1,6 @@
 # Local Markdown
 
-Local Markdown is a Windows desktop Markdown viewer that wraps `md-reader` in Electron 45.5.0 with a native C# launcher. It opens local Markdown and plain-text files in a single-instance multi-window shell with live reload, a directory and outline sidebar, diagram pan/zoom, and per-user Windows file associations.
+Local Markdown is a Windows desktop Markdown viewer that wraps `md-reader` in Electron 45.5.0 with a native C# launcher. It opens local Markdown and plain-text files with live reload, a directory and outline sidebar, diagram pan/zoom, and per-user Windows file associations.
 
 <p align="center">
   <img src="docs/screenshots/git-diff-light.png" alt="Local Markdown in light mode showing sample Git changes above the E2E architecture diagram">
@@ -55,6 +55,7 @@ local-markdown/
 - **Diagram and image viewers.** Mermaid and Graphviz diagrams support pan, zoom, and fullscreen viewing. The image gallery includes thumbnails, zoom, and rotation.
 - **Search and tables.** `Ctrl+F` opens a floating find bar. Wide tables scroll horizontally within the page.
 - **File handling.** The app accepts dropped files and folders and supports per-user Windows associations for `.md`, `.markdown`, `.mkd`, and `.mdx`.
+- **Single instance mode.** By default, opening a different file from Explorer or the command line opens a separate window. Turn on Single instance mode on the landing page or in the sidebar footer to reuse the last active window. If the file is already open, the app focuses its window.
 - **Preferences.** The app saves reader settings, recent files, the selected sidebar tab, and the last folder in `%AppData%\Local Markdown\state.json`.
 
 ## Keyboard shortcuts

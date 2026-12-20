@@ -1,3 +1,5 @@
+@import url('local-md://app/single-instance.css');
+
 /* Palette aligned with md-reader/src/style/variable.less, with >= 7:1 text contrast. */
 :root {
   color-scheme: light dark;
@@ -243,12 +245,20 @@ kbd {
   white-space: nowrap;
 }
 
+.settings {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px 20px;
+  font-size: 12.5px;
+  color: var(--lm-text-muted);
+}
+
 .assoc-bar {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
-  color: var(--lm-text-muted);
 }
 
 .assoc-bar[hidden] {

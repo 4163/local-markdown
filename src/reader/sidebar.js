@@ -1,4 +1,4 @@
-import { createFileAssocController } from 'local-md://app/shared.js';
+import { createFileAssocController, createSingleInstanceToggle } from 'local-md://app/shared.js';
 
 const SIDEBAR_ICONS = {
   folder:
@@ -325,7 +325,9 @@ export function createSidebar({ bridge, bootData, initialWidth, getSwapToken }) 
 
     const footer = document.createElement('div');
     footer.className = 'lm-side-footer';
-    footer.hidden = true;
+
+    const assocBar = document.createElement('div');
+    assocBar.className = 'lm-side-footer__assoc';
 
     const statusLabel = document.createElement('span');
     statusLabel.className = 'lm-side-footer__status';
@@ -334,11 +336,12 @@ export function createSidebar({ bridge, bootData, initialWidth, getSwapToken }) 
     actionBtn.type = 'button';
     actionBtn.className = 'lm-side-footer__btn';
 
-    footer.append(statusLabel, actionBtn);
+    assocBar.append(statusLabel, actionBtn);
+    footer.append(assocBar, createSingleInstanceToggle(bridge));
 
     createFileAssocController({
       bridge,
-      container: footer,
+      container: assocBar,
       statusEl: statusLabel,
       buttonEl: actionBtn,
       mutedClass: 'lm-side-footer__btn--muted',
@@ -351,7 +354,7 @@ export function createSidebar({ bridge, bootData, initialWidth, getSwapToken }) 
       },
       initialStatus: bootData?.fileAssocStatus || 'unavailable',
       onVisibilityChange: (visible) => {
-        document.documentElement.style.setProperty('--lm-side-footer-h', visible ? '36px' : '0px');
+        document.documentElement.style.setProperty('--lm-side-footer-h', visible ? '72px' : '36px');
       },
     });
 

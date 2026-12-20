@@ -23,6 +23,7 @@ export interface RecentFileEntry {
 
 interface PersistedState {
   reader: ReaderSettings;
+  singleInstance: boolean;
   recentFiles: string[];
   sidebarTab: SidebarTab;
   lastOpenDir: string | null;
@@ -84,10 +85,17 @@ export class AppStateStore {
         typeof parsed.lastOpenDir === 'string' && parsed.lastOpenDir.length > 0
           ? parsed.lastOpenDir
           : null;
-      return { reader, recentFiles: recentFiles.slice(0, MAX_RECENT_FILES), sidebarTab, lastOpenDir };
+      return {
+        reader,
+        singleInstance: parsed.singleInstance === true,
+        recentFiles: recentFiles.slice(0, MAX_RECENT_FILES),
+        sidebarTab,
+        lastOpenDir,
+      };
     } catch {
       return {
         reader: { ...DEFAULT_READER_SETTINGS },
+        singleInstance: false,
         recentFiles: [],
         sidebarTab: 'files',
         lastOpenDir: null,
@@ -131,6 +139,16 @@ export class AppStateStore {
 
   getPageTheme(): PageTheme {
     return this.state.reader.pageTheme;
+  }
+
+  getSingleInstance(): boolean {
+    return this.state.singleInstance;
+  }
+
+  setSingleInstance(enabled: boolean): void {
+    if (this.state.singleInstance === enabled) return;
+    this.state.singleInstance = enabled;
+    this.save();
   }
 
   getSidebarTab(): SidebarTab {
