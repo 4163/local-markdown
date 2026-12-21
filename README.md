@@ -3,7 +3,7 @@
 Local Markdown is a Windows desktop Markdown viewer that wraps `md-reader` in Electron 45.5.0 with a native C# launcher. It opens local Markdown and plain-text files with live reload, a directory and outline sidebar, diagram pan/zoom, and per-user Windows file associations.
 
 <p align="center">
-  <img src="docs/screenshots/git-diff-light.png" alt="Local Markdown in light mode showing sample Git changes above the E2E architecture diagram">
+  <img src="git-diff-light.png" alt="Local Markdown in light mode showing sample Git changes above the E2E architecture diagram">
 </p>
 
 ## md-reader
