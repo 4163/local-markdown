@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { copyDirectory, stageReaderEnhanceAssets } from './bundle-assets.mjs';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SUBMODULE_DIR = path.join(ROOT_DIR, 'md-reader');
@@ -11,7 +12,6 @@ const OUTPUT_DIR = path.join(ROOT_DIR, 'dist', 'reader');
 const CHROME_FONT_PREFIX = 'chrome-extension://__MSG_@@extension_id__/fonts/';
 const LOCAL_FONT_PREFIX = 'local-md://assets/fonts/';
 const IMG_RESET_RE = /img\s*\{\s*width:\s*auto;\s*height:\s*auto;\s*opacity:\s*var\(--opacity-img\)/;
-const READER_ENHANCE_SRC = path.join(ROOT_DIR, 'src', 'reader');
 
 const installOnly = process.argv.includes('--install-only');
 const forceInstall = process.argv.includes('--install');
@@ -71,21 +71,7 @@ function buildExtension() {
   runPnpm(['exec', 'webpack', '--config', configPath], SUBMODULE_DIR);
 }
 
-function copyDirectory(srcDir, destDir) {
-  if (!fs.existsSync(srcDir)) return;
-  fs.mkdirSync(destDir, { recursive: true });
-  for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
-    const srcPath = path.join(srcDir, entry.name);
-    const destPath = path.join(destDir, entry.name);
-    if (entry.isDirectory()) {
-      copyDirectory(srcPath, destPath);
-    } else {
-      fs.copyFileSync(srcPath, destPath);
-    }
-  }
-}
-
-function stageReaderBundle() {
+async function stageReaderBundle() {
   const contentJsPath = path.join(EXTENSION_DIR, 'js', 'content.js');
   const contentCssPath = path.join(EXTENSION_DIR, 'css', 'content.css');
   if (!fs.existsSync(contentJsPath) || !fs.existsSync(contentCssPath)) {
@@ -150,7 +136,7 @@ function stageReaderBundle() {
     );
   }
 
-  copyDirectory(READER_ENHANCE_SRC, OUTPUT_DIR);
+  await stageReaderEnhanceAssets(ROOT_DIR, OUTPUT_DIR);
   for (const required of ['enhance.js', 'overrides.css']) {
     if (!fs.existsSync(path.join(OUTPUT_DIR, required))) {
       throw new Error(`Missing required reader asset after staging: dist/reader/${required}`);
@@ -164,5 +150,5 @@ ensureSubmodulePresent();
 ensureDependenciesInstalled();
 if (!installOnly) {
   buildExtension();
-  stageReaderBundle();
+  await stageReaderBundle();
 }
