@@ -36,7 +36,7 @@ local-markdown/
 | **Markdown engine** | `markdown-it`, KaTeX, `highlight.js` (via `md-reader`) | Renders Markdown, math, and syntax-highlighted code |
 | **Diagrams** | [Mermaid](https://mermaid.js.org) `^11.17.2`, `@mermaid-js/layout-elk` `^0.2.3`, `@viz-js/viz` (via `md-reader`) | Renders Mermaid with ELK layout and Graphviz with WebAssembly |
 | **Git diff** | Git, `diff` `^9.0.0`, `dompurify` `^3.5.1` | Sanitizes the rendered `HEAD` revision and compares it with the open document |
-| **Bundler** | Webpack 5, `esbuild-loader` (via `md-reader`) | Bundles `content.js` and the on-demand diagram chunks |
+| **Bundler** | Webpack 5, `esbuild-loader` (via `md-reader`) | Bundles `content.js` and the on-demand chunks |
 
 ## How it extends md-reader
 
@@ -117,7 +117,7 @@ powershell -ExecutionPolicy Bypass -File tools/register_file_assoc.ps1 -Uninstal
    ```
    To target a specific release instead, check out its tag inside `md-reader/`.
 2. **Verify integration hooks.** Confirm these downstream touchpoints still align with upstream:
-   - `scripts/webpack.reader.cjs`: Webpack overrides extending `md-reader/build/webpack.prod.js` with desktop Mermaid, table/front-matter, and lazy Graphviz aliases.
+   - `scripts/webpack.reader.cjs`: Webpack overrides extending `md-reader/build/webpack.prod.js` with desktop Mermaid, table/front-matter, and lazy Graphviz, `highlight.js`, and KaTeX aliases.
    - `scripts/build-reader.mjs`: Bundle staging, `local-md://` font URL rewrites, image `width`/`height` reset stripping, logo copies, and `icon.ico` generation.
    - `src/reader/` and `src/main.ts`: Desktop UI scripts, CSS overrides, and runtime message/storage shims targeting upstream DOM selectors and actions.
    - `.exclusion-config`: Sparse-checkout exclusion list for omitting non-build paths from `md-reader/` when sparse checkout is configured manually.
