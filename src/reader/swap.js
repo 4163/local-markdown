@@ -69,7 +69,7 @@ export function createSwapController({
     exitExpandedDiagram();
     const savedScrollX = window.scrollX;
     const savedScrollY = window.scrollY;
-    const diff = prepareDiff();
+    const diff = prepareDiff(payload.isLiveReload);
     const theme = payload.isDark ? 'dark' : 'default';
     const prewarmed = prewarmContent(payload.content, theme);
     if (!payload.isLiveReload) {

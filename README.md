@@ -51,7 +51,7 @@ local-markdown/
 
 - **Window chrome and sidebar.** A rounded inset frame surrounds the reader and its resizable sidebar with Files and Outline tabs.
 - **In-place navigation and live reload.** The reader tracks which files you visit for back and forward navigation. Saved edits appear in place without adding history entries.
-- **Git diff.** With Git on `PATH`, the ± button beside Toggle raw highlights staged and unstaged changes against `HEAD` in the rendered document.
+- **Git views.** With Git on `PATH`, the ± button beside Toggle raw highlights staged and unstaged changes against `HEAD`. The clock button shows the last committed version. Click either active button again to return to the modified file. Neither view changes the file on disk.
 - **Diagram and image viewers.** Mermaid and Graphviz diagrams support pan, zoom, and fullscreen viewing. The image gallery includes thumbnails, zoom, and rotation.
 - **Search and tables.** `Ctrl+F` opens a floating find bar. Wide tables scroll horizontally within the page.
 - **File handling.** The app accepts dropped files and folders and supports per-user Windows associations for `.md`, `.markdown`, `.mkd`, and `.mdx`.

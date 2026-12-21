@@ -221,7 +221,7 @@ body.md-reader .lm-side-tab[aria-selected='true'] {
   color: var(--lm-side-tab-active-fg);
 }
 
-.lm-diff-toggle:focus-visible,
+.lm-git-toggle:focus-visible,
 body.md-reader .lm-side-tab:focus-visible,
 body.md-reader .lm-side-root:focus-visible,
 body.md-reader .lm-side-action:focus-visible,
@@ -234,22 +234,42 @@ body.md-reader .lm-diagram-controls .md-reader__btn:focus-visible,
   outline-offset: 1px;
 }
 
-.lm-diff-toggle {
+.lm-git-toggle {
   position: absolute;
   right: 56px;
 }
 
+.lm-original-toggle {
+  right: 96px;
+}
+
+.lm-git-toggle[aria-pressed='true'] g {
+  stroke: var(--lm-side-tab-active-bg);
+}
+
+.lm-git-toggle[aria-pressed='true'] :is(rect, circle) {
+  fill: var(--lm-side-tab-active-bg);
+}
+
+.lm-git-toggle[aria-pressed='true'] path:last-child {
+  stroke: var(--lm-side-tab-active-fg);
+}
+
 @media screen and (max-width: 1460px) {
-  body.md-reader .md-reader__button-wrap > :is(.lm-diff-toggle,.md-reader__btn--code-toggle,.md-reader__btn--side-expand) {
+  body.md-reader .md-reader__button-wrap > :is(.lm-git-toggle,.md-reader__btn--code-toggle,.md-reader__btn--side-expand) {
     backdrop-filter: none;
   }
 
-  body.md-reader .md-reader__button-wrap > :is(.lm-diff-toggle,.md-reader__btn--code-toggle,.md-reader__btn--side-expand):not(:hover,:active) {
+  body.md-reader .md-reader__button-wrap > :is(.lm-git-toggle,.md-reader__btn--code-toggle,.md-reader__btn--side-expand):not(:hover,:active) {
     background: transparent;
   }
 
   body.md-reader .md-reader__button-wrap > .lm-diff-toggle {
     right: 32px;
+  }
+
+  body.md-reader .md-reader__button-wrap > .lm-original-toggle {
+    right: 64px;
   }
 
   body.md-reader .md-reader__button-wrap > .md-reader__btn--code-toggle {

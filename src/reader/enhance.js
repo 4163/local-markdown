@@ -64,7 +64,7 @@ function init() {
     cleanupDiagrams,
     exitExpandedDiagram,
     closeImageGallery,
-    prepareDiff: () => gitDiff?.prepareSwap(),
+    prepareDiff: isLiveReload => gitDiff?.prepareSwap(isLiveReload),
   });
 
   installImageGallery();

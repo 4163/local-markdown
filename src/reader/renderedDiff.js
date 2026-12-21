@@ -469,6 +469,28 @@ export function prepareRenderedDiff(article, source) {
   return null;
 }
 
+function renderInsertedBlocks(article) {
+  void window.__lmFlushDiagrams?.();
+  void window.__lmFlushKatex?.();
+  void window.__lmFlushHljs?.();
+  void window.__lmDiff.renderGraphviz(article);
+}
+
+export function showOriginal(article, before, sentinel) {
+  const current = document.createDocumentFragment();
+  const original = before.cloneNode(true);
+  while (article.firstChild) current.append(article.firstChild);
+  const restore = () => article.replaceChildren(current, sentinel);
+  try {
+    article.append(original, sentinel);
+    renderInsertedBlocks(article);
+    return restore;
+  } catch (error) {
+    restore();
+    throw error;
+  }
+}
+
 export function applyRenderedDiff(article, before) {
   const undo = [];
   const restore = () => {
@@ -477,10 +499,7 @@ export function applyRenderedDiff(article, before) {
   try {
     compareBlocks(before.cloneNode(true), article, undo);
     if (!undo.length) return null;
-    void window.__lmFlushDiagrams?.();
-    void window.__lmFlushKatex?.();
-    void window.__lmFlushHljs?.();
-    void window.__lmDiff.renderGraphviz(article);
+    renderInsertedBlocks(article);
     return restore;
   } catch (error) {
     restore();

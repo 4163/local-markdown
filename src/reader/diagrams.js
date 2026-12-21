@@ -17,7 +17,7 @@ const DIAGRAM_ICONS = {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v4a1 1 0 0 1-1 1H4"/><path d="M15 4v4a1 1 0 0 0 1 1h4"/><path d="M9 20v-4a1 1 0 0 0-1-1H4"/><path d="M15 20v-4a1 1 0 0 1 1-1h4"/></svg>',
 };
 
-const enhancedDiagrams = new WeakSet();
+const enhancedDiagrams = new WeakMap();
 const diagramCleanups = new Set();
 let expandedDiagramExit = null;
 
@@ -74,10 +74,10 @@ function makeDiagramButton(action, label, iconHtml) {
 }
 
 export function enhanceDiagramElement(canvas) {
-  if (enhancedDiagrams.has(canvas)) return;
+  const resume = enhancedDiagrams.get(canvas);
+  if (resume) return resume();
   const svg = canvas.querySelector('svg:not([aria-roledescription="error"])');
   if (!svg) return;
-  enhancedDiagrams.add(canvas);
 
   const block = document.createElement('div');
   block.className = 'lm-diagram-block';
@@ -308,7 +308,7 @@ export function enhanceDiagramElement(canvas) {
 
   fitAndReset(false);
 
-  let cleanedUp = false;
+  let observing = false;
   const resizeObserver = new ResizeObserver(() => {
     if (!block.isConnected) {
       cleanup();
@@ -323,8 +323,8 @@ export function enhanceDiagramElement(canvas) {
   });
 
   function cleanup() {
-    if (cleanedUp) return;
-    cleanedUp = true;
+    if (!observing) return;
+    observing = false;
     resizeObserver.disconnect();
     cancelAnimationFrame(resizeRaf);
     clearTimeout(animEndTimer);
@@ -332,8 +332,15 @@ export function enhanceDiagramElement(canvas) {
     diagramCleanups.delete(cleanup);
   }
 
-  diagramCleanups.add(cleanup);
-  resizeObserver.observe(block);
+  // Switching back from HEAD reconnects the same diagram and its controls.
+  function observe() {
+    if (observing) return;
+    observing = true;
+    diagramCleanups.add(cleanup);
+    resizeObserver.observe(block);
+  }
+  enhancedDiagrams.set(canvas, observe);
+  observe();
 }
 
 export function cleanupDiagrams() {
