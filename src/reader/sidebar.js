@@ -19,9 +19,7 @@ export function createSidebar({ bridge, bootData, initialWidth, getSwapToken }) 
   let treeAsideEl = null;
   let rootLabelEl = null;
   let renderedRootDirNorm = '';
-  let activeFileNorm = bootData?.fileTree?.activePath
-    ? normalizePath(bootData.fileTree.activePath)
-    : '';
+  let activeFileNorm = '';
 
   function highlightActiveTreeRow(filePath) {
     activeFileNorm = normalizePath(filePath);
@@ -310,17 +308,19 @@ export function createSidebar({ bridge, bootData, initialWidth, getSwapToken }) 
     applySidebarWidth(currentWidth);
     setActiveTab(document.body.dataset.lmSideTab, false);
 
-    if (bootData?.fileTree) {
-      renderFileTree(bootData.fileTree);
-    } else if (bridge.getFileTree) {
+    if (bridge.getFileTree) {
       const swapToken = getSwapToken();
-      void bridge
-        .getFileTree()
-        .then((tree) => {
-          if (getSwapToken() !== swapToken || !tree) return;
-          renderFileTree(tree);
-        })
-        .catch(() => {});
+      // Defer directory scan IPC until after initial paint settles.
+      setTimeout(() => {
+        if (getSwapToken() !== swapToken) return;
+        void bridge
+          .getFileTree()
+          .then((tree) => {
+            if (getSwapToken() !== swapToken || !tree) return;
+            renderFileTree(tree);
+          })
+          .catch(() => {});
+      }, 0);
     }
 
     const footer = document.createElement('div');

@@ -1,4 +1,13 @@
-import { applyRenderedDiff, prepareRenderedDiff } from './renderedDiff.js';
+let renderedDiffPromise = null;
+function loadRenderedDiff() {
+  if (!renderedDiffPromise) {
+    renderedDiffPromise = import('./renderedDiff.js').catch(err => {
+      renderedDiffPromise = null;
+      throw err;
+    });
+  }
+  return renderedDiffPromise;
+}
 
 const DIFF_MODE_KEY = 'localMarkdown.diffMode';
 
@@ -19,6 +28,7 @@ export function installGitDiff(bridge, article) {
 
   const sentinel = document.createComment('Git diff');
   let request = 0;
+  let updateSeq = 0;
   let checking = false;
   let source = null;
   let before = null;
@@ -28,7 +38,7 @@ export function installGitDiff(bridge, article) {
   const observer = new MutationObserver(() => {
     if (sentinel.isConnected) return;
     undo = null;
-    update(source);
+    void update(source);
   });
 
   function close() {
@@ -39,6 +49,7 @@ export function installGitDiff(bridge, article) {
   }
 
   function hide() {
+    updateSeq += 1;
     observer.disconnect();
     sentinel.remove();
     close();
@@ -47,10 +58,12 @@ export function installGitDiff(bridge, article) {
     before = null;
   }
 
+  let diffMod = null;
+
   function showChanges() {
-    if (!before || undo || !document.body.classList.contains('md-reader')) return;
+    if (!before || !diffMod || undo || !document.body.classList.contains('md-reader')) return;
     try {
-      undo = applyRenderedDiff(article, before);
+      undo = diffMod.applyRenderedDiff(article, before);
       if (!undo) return hide();
       button.setAttribute('aria-pressed', 'true');
       button.title = 'Close Git diff';
@@ -60,19 +73,28 @@ export function installGitDiff(bridge, article) {
     }
   }
 
-  function update(base) {
+  async function update(base) {
     if (base === null) return hide();
     undo?.();
     undo = null;
+    const seq = ++updateSeq;
+    const reqId = request;
     try {
+      const [mod] = await Promise.all([
+        loadRenderedDiff(),
+        window.__lmDiff?.ensureLoaded?.(base),
+      ]);
+      if (seq !== updateSeq || reqId !== request || !article.isConnected) return;
+      diffMod = mod;
       source = base;
-      before = prepareRenderedDiff(article, base);
+      before = diffMod.prepareRenderedDiff(article, base);
       if (!before) return hide();
       if (!sentinel.isConnected) article.append(sentinel);
       observer.observe(article, { childList: true });
       if (!button.isConnected) raw.before(button);
       if (sessionStorage.getItem(DIFF_MODE_KEY)) showChanges();
     } catch (error) {
+      if (seq !== updateSeq) return;
       console.error('Git diff failed', error);
       hide();
     }
@@ -92,7 +114,7 @@ export function installGitDiff(bridge, article) {
         if (base === undefined) await ready;
         if (id !== request || !article.isConnected) return;
         checking = false;
-        if (base !== source || !before) update(base);
+        if (base !== source || !before) void update(base);
       },
     };
   }
@@ -118,7 +140,10 @@ export function installGitDiff(bridge, article) {
   window.addEventListener('focus', () => {
     if (!checking) void prepare().apply();
   });
-  void prepare(window.__lmInitialDiff).apply();
-  delete window.__lmInitialDiff;
+  // Defer spawning git until after the initial document render settles.
+  setTimeout(() => {
+    if (!article.isConnected) return;
+    void prepare().apply();
+  }, 0);
   return { prepareSwap };
 }

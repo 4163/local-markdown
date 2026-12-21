@@ -1,8 +1,41 @@
 import { decodeGraphvizSource } from '@/core/graphviz';
 import { mdRender } from '@/core/markdown';
 import { renderGraphviz } from '@/plugins/graphviz-renderer';
-import { diffArrays } from 'diff';
-import DOMPurify from 'dompurify';
+
+let diffArraysFn = null;
+let domPurify = null;
+let diffLoadPromise = null;
+
+function ensureDiffLibs() {
+  if (diffArraysFn && domPurify) return Promise.resolve();
+  if (!diffLoadPromise) {
+    diffLoadPromise = Promise.all([import('diff'), import('dompurify')])
+      .then(([diffMod, purifyMod]) => {
+        diffArraysFn = diffMod.diffArrays;
+        domPurify = purifyMod.default ?? purifyMod;
+      })
+      .catch(err => {
+        diffLoadPromise = null;
+        throw err;
+      });
+  }
+  return diffLoadPromise;
+}
+
+async function ensureLoaded(source) {
+  // Ensure KaTeX and full hljs are ready before rendering the detached HEAD baseline
+  // so math annotations and code classes match the live article during diffing.
+  const [libsResult] = await Promise.allSettled([
+    ensureDiffLibs(),
+    window.__lmPrewarmKatex?.(source),
+    window.__lmPrewarmHljs?.(source),
+    window.__lmFlushKatex?.(),
+    window.__lmFlushHljs?.(),
+  ]);
+  if (libsResult.status === 'rejected') {
+    throw libsResult.reason;
+  }
+}
 
 function cellAlignment(cell) {
   const align = cell.style.textAlign;
@@ -12,7 +45,7 @@ function cellAlignment(cell) {
 function sanitizeBase(html) {
   const formulas = new WeakMap();
   const alignments = new WeakMap();
-  DOMPurify.addHook('beforeSanitizeElements', node => {
+  domPurify.addHook('beforeSanitizeElements', node => {
     if (node.matches?.('th,td')) {
       const align = cellAlignment(node);
       if (align) alignments.set(node, align);
@@ -26,14 +59,14 @@ function sanitizeBase(html) {
   });
   let fragment;
   try {
-    fragment = DOMPurify.sanitize(html, {
+    fragment = domPurify.sanitize(html, {
       RETURN_DOM_FRAGMENT: true,
       KEEP_CONTENT: false,
       FORBID_TAGS: ['style', 'form', 'button', 'audio', 'video', 'source'],
       FORBID_ATTR: ['id', 'name', 'style', 'srcset', 'autofocus'],
     });
   } finally {
-    DOMPurify.removeHook('beforeSanitizeElements');
+    domPurify.removeHook('beforeSanitizeElements');
   }
   for (const cell of fragment.querySelectorAll('th,td')) {
     const align = alignments.get(cell);
@@ -53,8 +86,11 @@ function sanitizeBase(html) {
 
 // Reuse the active reader's markdown-it instance, including its theme and plugins.
 window.__lmDiff = {
+  ensureLoaded,
   cellAlignment,
-  diffArrays,
+  diffArrays(...args) {
+    return diffArraysFn(...args);
+  },
   decodeGraphvizSource,
   renderGraphviz,
   renderBase(source) {

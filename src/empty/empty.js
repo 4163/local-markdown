@@ -82,8 +82,15 @@ const assocController = createFileAssocController({
 window.localMarkdown.onThemeChanged(applyTheme);
 window.localMarkdown.onRecentFilesChanged(renderRecent);
 
-void window.localMarkdown.getInitialState().then(({ theme, recentFiles, fileAssocStatus }) => {
-  applyTheme(theme);
-  renderRecent(recentFiles);
-  assocController.render(fileAssocStatus);
-});
+void window.localMarkdown
+  .getInitialState()
+  .then(({ theme, recentFiles, fileAssocStatus }) => {
+    applyTheme(theme);
+    renderRecent(recentFiles);
+    if (fileAssocStatus !== 'unavailable') {
+      assocController.render(fileAssocStatus);
+    }
+  })
+  .finally(() => {
+    window.localMarkdown.notifyReadyToShow();
+  });

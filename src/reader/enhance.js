@@ -22,13 +22,8 @@ function wrapTables(article) {
 
 function init() {
   const bridge = window.localMarkdown;
-  const bootData = window.__lmBootData ?? (bridge?.getBootData ? bridge.getBootData() : null);
-
-  // Apply persisted tab and session width synchronously before first paint to prevent CLS.
-  document.body.classList.add('lm-booting');
+  const bootData = window.__lmBootData ?? null;
   const initialWidth = bootData?.sidebarWidth || 260;
-  document.documentElement.style.setProperty('--lm-side-width', `${initialWidth}px`);
-  document.body.dataset.lmSideTab = bootData?.sidebarTab === 'outline' ? 'outline' : 'files';
 
   let isEnhancing = false;
   function enhanceArticle(article) {
@@ -91,15 +86,17 @@ function init() {
 
     try {
       await Promise.race([
-        window.__lmFlushDiagrams?.(),
+        Promise.allSettled([
+          window.__lmFlushDiagrams?.(),
+          window.__lmFlushKatex?.(),
+          window.__lmFlushHljs?.(),
+        ]),
         new Promise(resolve => setTimeout(resolve, 1500)),
       ]);
     } finally {
       enhanceArticle(article);
-      requestAnimationFrame(() => {
-        document.body.classList.remove('lm-booting');
-        bridge?.notifyReadyToShow?.();
-      });
+      document.body.classList.remove('lm-booting');
+      bridge?.notifyReadyToShow?.();
     }
   }
 

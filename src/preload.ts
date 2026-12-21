@@ -20,13 +20,6 @@ type FoundInPageResult = {
   matches: number;
 };
 
-type BootDataPayload = {
-  sidebarTab: SidebarTab;
-  sidebarWidth: number;
-  fileAssocStatus: FileAssocStatus;
-  fileTree: DirectoryTreePayload | null;
-};
-
 type SwapDocumentPayload = {
   url: string;
   filePath: string;
@@ -47,6 +40,51 @@ type EmptyStatePayload = {
 
 const messageListeners = new Set<MessageListener>();
 let queuedFetchContent: string | null = null;
+let primedReaderSettings: Record<string, unknown> | null = null;
+
+// Keep in sync with PRE_HIDE_CSS in src/main.ts (preload builds as standalone CJS without runtime imports).
+const PRE_HIDE_CSS =
+  'html:not([data-md-reader-theme-scheme-disabled]) body:not(.md-reader) > pre { visibility: hidden; }\n';
+
+function appendLink(parent: Element, attrs: { rel: string; href: string; as?: string }): void {
+  const link = document.createElement('link');
+  link.rel = attrs.rel;
+  link.href = attrs.href;
+  if (attrs.as) link.as = attrs.as;
+  parent.appendChild(link);
+}
+
+// Start fetching reader CSS and JS at DOMContentLoaded before the main-process dom-ready IPC round-trip.
+const assetVersionArg = process.argv.find((arg) => arg.startsWith('--lm-asset-v='));
+const assetVersion = assetVersionArg ? assetVersionArg.slice('--lm-asset-v='.length) : '';
+if (assetVersion) {
+  window.addEventListener(
+    'DOMContentLoaded',
+    () => {
+      if (
+        location.protocol !== 'local-md:' ||
+        location.host !== 'fs' ||
+        document.contentType !== 'text/plain'
+      ) {
+        return;
+      }
+      const parent = document.head || document.documentElement;
+      if (!parent || document.getElementById('lm-pre-hide')) return;
+
+      const preHide = document.createElement('style');
+      preHide.id = 'lm-pre-hide';
+      preHide.textContent = PRE_HIDE_CSS;
+      parent.appendChild(preHide);
+
+      const v = encodeURIComponent(assetVersion);
+      appendLink(parent, { rel: 'stylesheet', href: `local-md://assets/content.css?v=${v}` });
+      appendLink(parent, { rel: 'stylesheet', href: `local-md://assets/overrides.css?v=${v}` });
+      appendLink(parent, { rel: 'preload', as: 'script', href: `local-md://assets/content.js?v=${v}` });
+      appendLink(parent, { rel: 'modulepreload', href: `local-md://assets/enhance.js?v=${v}` });
+    },
+    { once: true }
+  );
+}
 
 function dispatchToReaderListeners(message: RuntimeMessage): void {
   for (const listener of messageListeners) {
@@ -114,6 +152,27 @@ contextBridge.exposeInMainWorld('localMarkdown', {
           keys: string | string[] | null | undefined,
           callback?: (items: Record<string, unknown>) => void
         ): void {
+          if (primedReaderSettings !== null) {
+            // One-shot cache for initial md-reader boot; subsequent reads query main stateStore.
+            const source = primedReaderSettings;
+            primedReaderSettings = null;
+            let items: Record<string, unknown>;
+            if (keys === null || keys === undefined) {
+              items = { ...source };
+            } else {
+              const list = Array.isArray(keys) ? keys : [keys];
+              items = {};
+              for (const key of list) {
+                if (key in source && source[key] !== undefined) {
+                  items[key] = source[key];
+                }
+              }
+            }
+            void Promise.resolve(items).then((resolved) => {
+              callback?.(resolved);
+            });
+            return;
+          }
           void ipcRenderer
             .invoke('md:storage-get', keys ?? null)
             .then((items) => {
@@ -214,8 +273,10 @@ contextBridge.exposeInMainWorld('localMarkdown', {
       ipcRenderer.send('app:navigate-url', { url, pushHistory: Boolean(pushHistory) });
     }
   },
-  getBootData(): BootDataPayload {
-    return ipcRenderer.sendSync('app:get-boot-data');
+  primeReaderSettings(settings: Record<string, unknown>): void {
+    if (settings && typeof settings === 'object') {
+      primedReaderSettings = { ...settings };
+    }
   },
   setFileAssoc(register: boolean): Promise<FileAssocStatus> {
     return ipcRenderer.invoke('app:set-file-assoc', Boolean(register));

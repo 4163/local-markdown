@@ -20,12 +20,14 @@ function scrollAfterSwap(hash) {
   window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 }
 
-async function prewarmDiagrams(source, theme) {
+async function prewarmContent(source, theme) {
   if (!source) return;
   const hasDot = /^```[ \t]*(?:dot|graphviz|digraph)\b/im.test(source);
   await Promise.allSettled([
     window.__lmPrewarmMermaid?.(source, theme),
     hasDot && window.__lmPrewarmGraphviz?.(),
+    window.__lmPrewarmKatex?.(source),
+    window.__lmPrewarmHljs?.(source),
   ]);
 }
 
@@ -69,7 +71,7 @@ export function createSwapController({
     const savedScrollY = window.scrollY;
     const diff = prepareDiff();
     const theme = payload.isDark ? 'dark' : 'default';
-    const diagrams = prewarmDiagrams(payload.content, theme);
+    const prewarmed = prewarmContent(payload.content, theme);
     if (!payload.isLiveReload) {
       closeImageGallery();
       if (payload.rootChanged && payload.fileTree) {
@@ -81,7 +83,7 @@ export function createSwapController({
 
     // Warm the baseline only if Git has already returned.
     await Promise.race([
-      diagrams.then(() => token === swapToken && prewarmDiagrams(diff?.diagramSource, theme)),
+      prewarmed.then(() => token === swapToken && prewarmContent(diff?.diagramSource, theme)),
       new Promise(resolve => setTimeout(resolve, diff?.enabled ? 1500 : 400)),
     ]);
     if (token !== swapToken) return;

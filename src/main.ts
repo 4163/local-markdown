@@ -43,8 +43,10 @@ import {
   filePathToLocalUrl,
   FIND_URL,
   localUrlToFilePath,
+  prefetchDocument,
   registerAppProtocol,
   SCHEME,
+  warmAssetCache,
 } from './protocol.js';
 import { attachWindowShortcuts } from './shortcuts.js';
 import { attachTextMenu } from './textMenu.js';
@@ -54,6 +56,7 @@ import {
   isPageTheme,
   isSidebarTab,
   type PageTheme,
+  type SidebarTab,
 } from './state.js';
 import { createRimmedWindow, RIM_INSET_PX, type RimmedWindowHandle } from './windowRim.js';
 
@@ -127,18 +130,52 @@ let sessionSidebarWidth = DEFAULT_SIDEBAR_WIDTH;
 let cachedFileAssocStatus: FileAssocStatus = 'unavailable';
 let fileAssocResolved = false;
 let fileAssocInFlight: Promise<FileAssocStatus> | null = null;
-let readerBootstrapScript = '';
+let readerAssetVersion = '1';
+let appIconPath: string | undefined;
 let isAppInitialized = false;
 
 const pendingOpenFiles: string[] = [];
 const pendingSecondInstances: Array<{ commandLine: string[]; workingDirectory: string }> = [];
 let pendingActivate = false;
 
-function buildReaderBootstrapScript(assetVersion: string): string {
+function buildReaderBootstrapScript(
+  assetVersion: string,
+  bootData: {
+    sidebarTab: SidebarTab;
+    sidebarWidth: number;
+    fileAssocStatus: FileAssocStatus;
+  },
+  readerSettings: Record<string, unknown>
+): string {
   const versionLiteral = JSON.stringify(assetVersion);
+  const bootLiteral = JSON.stringify(bootData);
+  const settingsLiteral = JSON.stringify(readerSettings);
+  const preHideLiteral = JSON.stringify(PRE_HIDE_CSS);
   return `(() => {
+    const parent = document.head || document.documentElement;
+    const v = ${versionLiteral};
+    if (!document.getElementById('lm-pre-hide')) {
+      const preHide = document.createElement('style');
+      preHide.id = 'lm-pre-hide';
+      preHide.textContent = ${preHideLiteral};
+      parent.appendChild(preHide);
+
+      for (const href of [
+        '${SCHEME}://assets/content.css?v=' + v,
+        '${SCHEME}://assets/overrides.css?v=' + v,
+      ]) {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = href;
+        parent.appendChild(link);
+      }
+    }
+
     const bridge = window.localMarkdown;
     const shim = bridge && bridge.chromeShim;
+    if (bridge && bridge.primeReaderSettings) {
+      bridge.primeReaderSettings(${settingsLiteral});
+    }
     if (shim) {
       const target = (window.chrome = window.chrome || {});
       target.storage = shim.storage;
@@ -146,9 +183,8 @@ function buildReaderBootstrapScript(assetVersion: string): string {
       target.i18n = shim.i18n;
     }
 
-    const bootData = bridge && bridge.getBootData ? bridge.getBootData() : null;
+    const bootData = ${bootLiteral};
     window.__lmBootData = bootData;
-    window.__lmInitialDiff = bridge.getGitDiff().catch(() => null);
 
     const bootTarget = document.body || document.documentElement;
     if (bootTarget) bootTarget.classList.add('lm-booting');
@@ -157,19 +193,6 @@ function buildReaderBootstrapScript(assetVersion: string): string {
     if (document.body) {
       document.body.dataset.lmSideTab =
         bootData && bootData.sidebarTab === 'outline' ? 'outline' : 'files';
-    }
-
-    const parent = document.head || document.documentElement;
-    const v = ${versionLiteral};
-
-    for (const href of [
-      '${SCHEME}://assets/content.css?v=' + v,
-      '${SCHEME}://assets/overrides.css?v=' + v,
-    ]) {
-      const link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = href;
-      parent.appendChild(link);
     }
 
     const loadScript = (src, isModule) =>
@@ -201,7 +224,12 @@ function verifyReaderAssets(): void {
   if (!fs.existsSync(jsPath) || !fs.existsSync(cssPath)) {
     throw new Error('Missing built md-reader bundle in dist/reader/. Run "npm run build:reader" first.');
   }
-  readerBootstrapScript = buildReaderBootstrapScript(computeAssetVersion(READER_DIR));
+  readerAssetVersion = computeAssetVersion(READER_DIR);
+  appIconPath = fs.existsSync(APP_ICON_ICO_PATH)
+    ? APP_ICON_ICO_PATH
+    : fs.existsSync(APP_ICON_PNG_PATH)
+      ? APP_ICON_PNG_PATH
+      : undefined;
 }
 
 function formatWindowTitle(filePath: string | null, pageTitle?: string): string {
@@ -402,6 +430,20 @@ function resolveNavigableTarget(localPath: string): string | null {
   return null;
 }
 
+function syncWindowTracking(
+  entry: ReaderWindow,
+  filePath: string,
+  rootDir: string | null,
+  options: { initialContent?: string; recordRecent?: boolean } = {}
+): void {
+  entry.watcher.watch(filePath, options.initialContent);
+  entry.treeWatcher.watch(rootDir);
+  if (options.recordRecent !== false) {
+    stateStore.recordRecentFile(filePath);
+    broadcastRecentFiles();
+  }
+}
+
 function loadFileInWindow(
   entry: ReaderWindow,
   filePath: string,
@@ -422,9 +464,6 @@ function loadFileInWindow(
   if (rootChanged) {
     entry.lastTreeJson = null;
   }
-  entry.treeWatcher.watch(entry.rootDir);
-  stateStore.recordRecentFile(resolved);
-  broadcastRecentFiles();
 
   if (!entry.rim.win.isDestroyed()) {
     entry.rim.win.setTitle(formatWindowTitle(resolved));
@@ -436,7 +475,7 @@ function loadFileInWindow(
     try {
       if (entry.findVisible) closeFindBarInWindow(entry);
       const nextContent = fs.readFileSync(resolved, 'utf-8');
-      entry.watcher.watch(resolved, nextContent);
+      syncWindowTracking(entry, resolved, entry.rootDir, { initialContent: nextContent });
       const fileTree =
         rootChanged && entry.rootDir ? buildMarkdownFileTree(entry.rootDir, resolved) : null;
       if (fileTree) {
@@ -459,9 +498,13 @@ function loadFileInWindow(
     }
   }
 
-  entry.watcher.watch(resolved);
   entry.readerMounted = false;
   void entry.rim.webContents.loadURL(nextUrl);
+  const targetRoot = entry.rootDir;
+  setImmediate(() => {
+    if (entry.rim.win.isDestroyed() || entry.filePath !== resolved) return;
+    syncWindowTracking(entry, resolved, targetRoot);
+  });
 }
 
 function openFileSmart(
@@ -547,12 +590,6 @@ function createReaderWindow(
   initialFilePath: string | null,
   initialRootDir?: string
 ): ReaderWindow {
-  const iconPath = fs.existsSync(APP_ICON_ICO_PATH)
-    ? APP_ICON_ICO_PATH
-    : fs.existsSync(APP_ICON_PNG_PATH)
-      ? APP_ICON_PNG_PATH
-      : undefined;
-
   const rim = createRimmedWindow({
     windowOptions: {
       width: 1120 + RIM_INSET_PX * 2,
@@ -561,11 +598,12 @@ function createReaderWindow(
       minHeight: 400 + RIM_INSET_PX * 2,
       show: false,
       title: formatWindowTitle(initialFilePath),
-      ...(iconPath ? { icon: iconPath } : {}),
+      ...(appIconPath ? { icon: appIconPath } : {}),
       autoHideMenuBar: true,
     },
     webPreferences: {
       preload: PRELOAD_PATH,
+      additionalArguments: [`--lm-asset-v=${readerAssetVersion}`],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -590,6 +628,9 @@ function createReaderWindow(
     win.show();
     if (!webContents.isDestroyed()) {
       webContents.focus();
+    }
+    if (!fileAssocResolved && !fileAssocInFlight) {
+      setTimeout(() => void resolveFileAssocStatus(), 100).unref();
     }
   };
   fallbackTimer = setTimeout(showOnce, FALLBACK_REVEAL_MS);
@@ -620,12 +661,6 @@ function createReaderWindow(
   });
   win.contentView.on('bounds-changed', () => layoutFindBar(entry));
 
-  webContents.once('did-finish-load', () => {
-    if (entry.filePath === null) {
-      showOnce();
-    }
-  });
-
   webContents.on('dom-ready', () => {
     const seq = ++entry.navSeq;
     const currentUrl = webContents.getURL();
@@ -651,24 +686,24 @@ function createReaderWindow(
     if (entry.rootDir !== prevRoot) {
       entry.lastTreeJson = null;
     }
-    entry.watcher.watch(localPath);
-    entry.treeWatcher.watch(entry.rootDir);
-    if (!alreadyRecorded) {
-      stateStore.recordRecentFile(localPath);
-      broadcastRecentFiles();
-    }
+    syncWindowTracking(entry, localPath, entry.rootDir, { recordRecent: !alreadyRecorded });
     if (!win.isDestroyed()) {
       win.setTitle(formatWindowTitle(localPath));
     }
 
     const isStale = () => webContents.isDestroyed() || entry.navSeq !== seq;
+    const bootstrapScript = buildReaderBootstrapScript(
+      readerAssetVersion,
+      {
+        sidebarTab: stateStore.getSidebarTab(),
+        sidebarWidth: sessionSidebarWidth,
+        fileAssocStatus: cachedFileAssocStatus,
+      },
+      stateStore.getReaderSettings(null)
+    );
 
     void webContents
-      .insertCSS(PRE_HIDE_CSS)
-      .then(() => {
-        if (isStale()) return;
-        return webContents.executeJavaScript(readerBootstrapScript);
-      })
+      .executeJavaScript(bootstrapScript)
       .then(() => {
         if (isStale()) return;
         entry.readerMounted = true;
@@ -829,12 +864,12 @@ function registerIpcHandlers(): void {
     return promptAndOpenFile(entry);
   });
 
-  ipcMain.handle('app:get-empty-state', async () => {
-    const fileAssocStatus = await resolveFileAssocStatus();
+  ipcMain.handle('app:get-empty-state', () => {
+    void resolveFileAssocStatus();
     return {
       theme: stateStore.getPageTheme(),
       recentFiles: stateStore.getRecentFiles(),
-      fileAssocStatus,
+      fileAssocStatus: cachedFileAssocStatus,
     };
   });
 
@@ -882,15 +917,6 @@ function registerIpcHandlers(): void {
       );
     }
     return sessionSidebarWidth;
-  });
-
-  ipcMain.on('app:get-boot-data', (event: IpcMainEvent) => {
-    event.returnValue = {
-      sidebarTab: stateStore.getSidebarTab(),
-      sidebarWidth: sessionSidebarWidth,
-      fileAssocStatus: cachedFileAssocStatus,
-      fileTree: null,
-    };
   });
 
   ipcMain.on('app:ready-to-show', (event: IpcMainEvent) => {
@@ -1096,23 +1122,36 @@ if (!gotLock) {
     }
   });
 
+  // Overlap disk reads (state.json, asset verification, protocol cache warmup)
+  // with Electron's internal app initialization.
+  stateStore = new AppStateStore(app.getPath('userData'));
+  let startupAssetError: unknown = null;
+  try {
+    verifyReaderAssets();
+  } catch (err) {
+    startupAssetError = err;
+  }
+  const initialCliFiles = extractMarkdownArgs(process.argv, process.cwd());
+  if (!startupAssetError) {
+    warmAssetCache({ emptyDir: EMPTY_DIR, readerDir: READER_DIR }, initialCliFiles.length > 0);
+    for (const filePath of initialCliFiles) {
+      prefetchDocument(filePath);
+    }
+  }
+
   void app
     .whenReady()
     .then(() => {
-      stateStore = new AppStateStore(app.getPath('userData'));
+      if (startupAssetError) {
+        throw startupAssetError;
+      }
       nativeTheme.themeSource = mapThemeToNativeSource(stateStore.getPageTheme());
 
-      verifyReaderAssets();
       registerAppProtocol({ emptyDir: EMPTY_DIR, readerDir: READER_DIR });
       registerIpcHandlers();
       isAppInitialized = true;
 
-      void resolveFileAssocStatus();
-
-      const cliFiles = [
-        ...pendingOpenFiles.splice(0),
-        ...extractMarkdownArgs(process.argv, process.cwd()),
-      ];
+      const cliFiles = [...pendingOpenFiles.splice(0), ...initialCliFiles];
       for (const filePath of cliFiles) {
         openLaunchedFile(filePath);
       }

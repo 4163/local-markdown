@@ -36,6 +36,14 @@ module.exports = {
         path.dirname(require.resolve('@viz-js/viz', { paths: [SUBMODULE_DIR, ROOT_DIR] })),
         '..'
       ),
+      'highlight.js$': path.resolve(__dirname, 'hljs-lazy.mjs'),
+      'highlight.js-real': require.resolve('highlight.js', {
+        paths: [SUBMODULE_DIR, ROOT_DIR],
+      }),
+      'katex$': path.resolve(__dirname, 'katex-lazy.mjs'),
+      'katex-real': require.resolve('katex', {
+        paths: [SUBMODULE_DIR, ROOT_DIR],
+      }),
       mermaid: path.join(ROOT_DIR, 'node_modules', 'mermaid'),
       '@mermaid-js/layout-elk': path.join(ROOT_DIR, 'node_modules', '@mermaid-js', 'layout-elk'),
     },

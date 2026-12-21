@@ -178,6 +178,8 @@ export function createRimmedWindow(options: {
     }
   });
 
-  querySharedAccent(false);
+  if (!accentLoaded) {
+    setTimeout(() => querySharedAccent(false), 50).unref();
+  }
   return { win, webContents: contentView.webContents, refresh };
 }

@@ -478,6 +478,8 @@ export function applyRenderedDiff(article, before) {
     compareBlocks(before.cloneNode(true), article, undo);
     if (!undo.length) return null;
     void window.__lmFlushDiagrams?.();
+    void window.__lmFlushKatex?.();
+    void window.__lmFlushHljs?.();
     void window.__lmDiff.renderGraphviz(article);
     return restore;
   } catch (error) {
